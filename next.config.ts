@@ -8,6 +8,12 @@
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    serverActions: {
+      // Room for a course image and an instructor photo of up to 4 MB each.
+      bodySizeLimit: '9mb',
+    },
+  },
   images: {
     remotePatterns: [
       {

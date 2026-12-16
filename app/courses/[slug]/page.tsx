@@ -1,142 +1,162 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import CourseContent from '@/app/components/course-content'
+import Footer from '@/app/components/footer'
+import Header from '@/app/components/header'
+import Icon, { Star } from '@/app/components/icons'
+import InstructorPhoto from '@/app/components/instructor-photo'
+import { formatLength, formatPrice, lectureTotals, plural } from '@/lib/courses'
+import { getPublishedCourse } from '@/lib/store'
 
-// FIX: Make the component async and type params as a Promise
 export default async function CourseDetailsPage({ 
   params 
 }: { 
   params: Promise<{ slug: string }> 
 }) {
-  // FIX: Await the params before using them
   const { slug } = await params;
-  
+  const course = await getPublishedCourse(slug)
+  if (!course) notFound()
+
+  const { count, seconds } = lectureTotals(course.sections)
+  const includes = [
+    count > 0 && { icon: 'play' as const, label: plural(count, 'lecture') },
+    seconds > 0 && { icon: 'clock' as const, label: `${formatLength(seconds)} in total` },
+    { icon: 'level' as const, label: course.level },
+    { icon: 'globe' as const, label: course.language },
+  ].filter((item) => item !== false)
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-emerald-500 selection:text-white pb-20">
-      
-      {/* 1. DARK HERO BANNER */}
-      <div className="bg-slate-900 pt-12 pb-24 px-6">
-        <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-3 gap-12">
-          
-          {/* Left: Course Title & Meta */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="flex items-center gap-2 text-emerald-400 text-sm font-semibold">
-              <span>Web Development</span>
-              <span>•</span>
-              <span>Beginner to Advanced</span>
-            </div>
-            
-            <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-              {/* FIX: Use the unwrapped 'slug' variable here */}
-              Course Details for ID: {slug}
-            </h1>
-            
-            <p className="text-lg text-slate-300 leading-relaxed max-w-2xl">
-              Master modern web development by building a complete, production-ready Content Management System from scratch using Next.js, Tailwind CSS, and Supabase.
-            </p>
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
+      <Header />
 
-            <div className="flex flex-wrap items-center gap-6 text-sm text-slate-400 pt-4">
-              <div className="flex items-center gap-2">
-                <span className="text-amber-400">★ 4.5</span>
-                <span>(120 Reviews)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden relative">
-                   <Image src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=100&h=100&q=80" alt="Instructor" fill unoptimized />
+      {/* Clips the dark band, which is wider than the page, without breaking the sticky card */}
+      <main className="flex-1 overflow-x-clip">
+        <div className="mx-auto grid max-w-7xl gap-x-12 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr]">
+
+          {/* 1. DARK BAND: course title & meta */}
+          <div className="relative py-8 before:absolute before:inset-y-0 before:-left-[50vw] before:-right-[50vw] before:bg-slate-900 lg:py-12 lg:before:-right-[100vw]">
+            <div className="relative">
+              <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-400">
+                <Link href="/courses" className="hover:text-emerald-300">Our Courses</Link>
+                <Icon name="chevron" className="h-3.5 w-3.5 -rotate-90 text-white" />
+                <Link href={`/courses?category=${course.categoryId}`} className="hover:text-emerald-300">
+                  {course.category}
+                </Link>
+              </nav>
+
+              <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+                {course.title}
+              </h1>
+              <p className="mt-4 text-lg leading-relaxed text-slate-300">{course.description}</p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-slate-300">
+                <span className="rounded bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">
+                  {course.level}
                 </span>
-                <span className="text-slate-200 font-medium">Saiful Talukdar</span>
+                {course.rating === null ? (
+                  <span>No reviews yet</span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <span className="font-bold text-amber-400">{course.rating}</span>
+                    <Star />
+                    <span>({plural(course.reviews, 'review')})</span>
+                  </span>
+                )}
+                <span className="flex items-center gap-2">
+                  <Icon name="globe" className="h-4 w-4" /> {course.language}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <span>🌐 English</span>
+
+              <div className="mt-5 flex items-center gap-3 text-sm text-slate-300">
+                <InstructorPhoto name={course.instructor} photo={course.avatar} />
+                <span>
+                  Created by <span className="font-semibold text-white">{course.instructor}</span>
+                </span>
               </div>
             </div>
           </div>
+
+          {/* 2. PRICE CARD: beside the page on large screens, under the title on small ones */}
+          <aside className="relative z-10 -mx-4 -mt-px bg-slate-900 px-4 pb-8 sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-8 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl sm:grid sm:grid-cols-2 sm:items-center lg:block">
+              <div className="relative aspect-[4/3] w-full bg-slate-800">
+                <Image 
+                  src={course.image}
+                  alt={course.title}
+                  fill
+                  preload
+                  sizes="(max-width: 1024px) 100vw, 360px"
+                  className="object-cover" 
+                />
+              </div>
+
+              <div className="p-6">
+                <p className="text-3xl font-bold text-slate-900">{formatPrice(course.price)}</p>
+
+                <Link 
+                  href="/login" 
+                  className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600"
+                >
+                  Enroll Now
+                </Link>
+
+                <ul className="mt-5 space-y-2.5 text-sm text-slate-600">
+                  <li className="flex items-center gap-3">
+                    <Icon name="check" className="h-4 w-4 text-emerald-500" /> Full Lifetime Access
+                  </li>
+                  {course.price > 0 && (
+                    <li className="flex items-center gap-3">
+                      <Icon name="check" className="h-4 w-4 text-emerald-500" /> 30-Day Money-Back Guarantee
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </aside>
+
+          {/* 3. MAIN CONTENT */}
+          <div className="space-y-10 pt-8 lg:col-start-1 lg:row-start-2">
+            {course.outcomes.length > 0 && (
+              <section className="rounded-lg border border-slate-200 bg-white p-6">
+                <h2 className="mb-5 text-2xl font-bold tracking-tight text-slate-900">
+                  What you&apos;ll learn
+                </h2>
+                <ul className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+                  {course.outcomes.map((item, i) => (
+                    <li key={i} className="flex items-start gap-3 text-sm text-slate-600">
+                      <Icon name="check" className="mt-0.5 h-4 w-4 text-emerald-500" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section>
+              <h2 className="mb-4 text-2xl font-bold tracking-tight text-slate-900">
+                This course includes
+              </h2>
+              <ul className="grid grid-cols-1 gap-3 text-slate-600 sm:grid-cols-2">
+                {includes.map(({ icon, label }) => (
+                  <li key={label} className="flex items-center gap-3">
+                    <Icon name={icon} className="h-5 w-5 text-slate-500" /> {label}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {course.sections.length > 0 && <CourseContent sections={course.sections} />}
+
+            {course.outcomes.length === 0 && course.sections.length === 0 && (
+              <p className="text-slate-600">The full course content will be added soon.</p>
+            )}
+          </div>
+
         </div>
-      </div>
+      </main>
 
-      {/* 2. MAIN CONTENT & STICKY SIDEBAR */}
-      <div className="mx-auto max-w-7xl px-6 -mt-12 grid grid-cols-1 lg:grid-cols-3 gap-12 items-start">
-        
-        {/* Left: Course Description & Syllabus */}
-        <div className="lg:col-span-2 space-y-12 bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
-          
-          {/* What you'll learn */}
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">What you'll learn</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {['Build a full-stack Next.js application', 'Integrate Supabase Auth & Database', 'Master Tailwind CSS styling', 'Deploy to Vercel with Webhooks'].map((item, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span className="text-slate-600 text-sm">{item}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <hr className="border-slate-100" />
-
-          {/* Syllabus Accordion */}
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">Course Content</h2>
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="border-b border-slate-200">
-                <div className="bg-slate-50 px-6 py-4 flex justify-between items-center cursor-pointer hover:bg-slate-100 transition">
-                  <h3 className="font-semibold text-slate-800">Section 1: Introduction</h3>
-                  <span className="text-sm text-slate-500">2 Lectures • 15 min</span>
-                </div>
-                <div className="px-6 py-4 space-y-3 bg-white">
-                  <div className="flex justify-between items-center text-sm text-slate-600">
-                    <div className="flex items-center gap-3">
-                      <span className="text-emerald-500">▶</span> Welcome to the course
-                    </div>
-                    <span>05:20</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Sticky Pricing & Enrollment Card */}
-        <div className="lg:col-span-1 lg:sticky lg:top-8 z-10">
-          <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-200 overflow-hidden">
-            
-            {/* Course Preview Thumbnail */}
-            <div className="relative aspect-video w-full bg-slate-800 group cursor-pointer">
-              <Image 
-                src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80" 
-                alt="Course Preview" 
-                fill 
-                unoptimized
-                className="object-cover opacity-90 group-hover:opacity-100 transition" 
-              />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-16 h-16 bg-white/90 rounded-full flex items-center justify-center pl-1 group-hover:scale-110 transition-transform shadow-lg">
-                  <span className="text-emerald-600 text-2xl">▶</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Pricing Details */}
-            <div className="p-6 space-y-6">
-              <div className="text-4xl font-black text-slate-900">$49.69</div>
-              
-              <Link 
-                href="/login" 
-                className="block w-full text-center rounded-xl bg-emerald-500 py-4 text-base font-bold text-white shadow-lg shadow-emerald-500/25 hover:bg-emerald-600 hover:-translate-y-0.5 transition-all duration-200"
-              >
-                Enroll Now
-              </Link>
-              
-              <p className="text-xs text-center text-slate-500">
-                Full Lifetime Access • 30-Day Money-Back Guarantee
-              </p>
-            </div>
-          </div>
-        </div>
-
-      </div>
+      <Footer />
     </div>
   )
 }

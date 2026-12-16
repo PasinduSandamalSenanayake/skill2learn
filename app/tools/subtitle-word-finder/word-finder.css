@@ -1,0 +1,448 @@
+/*
+ * The word finder's own styles. They are all inside .word-finder, because this file stays
+ * loaded when a visitor moves on to another page and must not change that one.
+ */
+
+.word-finder {
+  /* The site's colours: emerald and slate. */
+  --brand: #007a55;
+  --brand-dark: #006045;
+  --brand-mid: #a4f4cf;
+  --brand-soft: #d0fae5;
+  --button: #00bc7d;
+  --button-hover: #009966;
+  --band: #0f172b;
+  --ink: #0f172b;
+  --soft: #45556c;
+  --line: #e2e8f0;
+  --field: #7d8fac;
+
+  color-scheme: light;
+  color: var(--ink);
+  font:
+    400 16px/1.5 var(--font-geist-sans),
+    "Noto Sans Sinhala",
+    "Noto Sans Tamil",
+    sans-serif;
+
+  .band {
+    padding-inline: max(24px, calc((100% - 1232px) / 2));
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 24px 48px;
+  }
+  .card {
+    min-width: 0;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(15 23 43 / 6%);
+  }
+
+  button,
+  select,
+  input[type="search"],
+  input[type="number"],
+  #learn input {
+    min-height: 44px;
+    border: 1px solid var(--field);
+    border-radius: 8px;
+    background: #fff;
+    padding: 0 14px;
+  }
+  button {
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      color 120ms;
+  }
+  button:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-dark);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+  mark {
+    background: var(--brand-mid);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
+  /* ---------- opening files, on the dark band ---------- */
+
+  .picker {
+    background: var(--band);
+    color: #fff;
+    /* Overlaps the title above by 1px, so no line shows between the two. */
+    margin-top: -1px;
+    padding-block: 1px 32px;
+  }
+  .picker :focus-visible {
+    outline-color: var(--brand-mid);
+  }
+  #drop {
+    border: 2px dashed #62748e;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    align-items: center;
+  }
+  #drop.over {
+    background: #00bc7d33;
+    border: 2px solid var(--button);
+  }
+  #drop label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 20px;
+    background: var(--button);
+    color: #fff;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 120ms;
+  }
+  #drop label:hover {
+    background: var(--button-hover);
+  }
+  #drop label:focus-within {
+    outline: 3px solid var(--brand-mid);
+    outline-offset: 2px;
+  }
+  #pick {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    cursor: pointer;
+  }
+  #drop p {
+    flex: 1 1 240px;
+    color: #cad5e2;
+  }
+  #files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  #files:empty {
+    display: none;
+  }
+  #files span {
+    display: inline-flex;
+    align-items: center;
+    background: #1d293d;
+    border-radius: 8px;
+    padding-left: 12px;
+    overflow-wrap: anywhere;
+  }
+  #files button {
+    flex: none;
+    border-color: transparent;
+    background: none;
+    color: #5ee9b5;
+  }
+  #files button:hover {
+    color: #fff;
+  }
+  #note {
+    margin-top: 12px;
+  }
+  #note:empty {
+    display: none;
+  }
+
+  /* ---------- the three numbers ---------- */
+
+  #nums {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 48px;
+  }
+  #nums div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  #nums dt {
+    color: var(--soft);
+  }
+  #nums dd {
+    font-size: 36px;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- meanings ---------- */
+
+  #learn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+  }
+  #learn label,
+  #tools label {
+    display: grid;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--soft);
+  }
+  #learn label {
+    flex: 1 1 150px;
+    max-width: 240px;
+  }
+  #learn input,
+  #tools :is(input, select) {
+    width: 100%;
+    font-size: 16px;
+    color: var(--ink);
+  }
+  #ask {
+    background: var(--button);
+    border-color: var(--button);
+    color: #fff;
+  }
+  #ask:hover {
+    background: var(--button-hover);
+    border-color: var(--button-hover);
+  }
+  #learn p {
+    flex: 1 1 100%;
+    font-size: 14px;
+    color: var(--soft);
+  }
+  #learn #said {
+    font-size: 16px;
+    color: var(--ink);
+  }
+  #learn #said:empty {
+    display: none;
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 120px;
+    border: 1px solid var(--field);
+    border-radius: 8px;
+    background: #fff;
+    padding: 10px 12px;
+  }
+  textarea::placeholder {
+    color: #62748e;
+  }
+  #reply {
+    min-height: 72px;
+  }
+
+  /* ---------- search and filters ---------- */
+
+  #tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  #checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin-block: 10px;
+  }
+  #checks label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  #checks input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--brand);
+    flex: none;
+  }
+  details {
+    border-top: 1px solid var(--line);
+    margin-bottom: -10px;
+  }
+  summary {
+    min-height: 44px;
+    padding-block: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  summary:hover {
+    color: var(--brand-dark);
+  }
+  details p {
+    margin-bottom: 8px;
+    color: var(--soft);
+  }
+  details button {
+    margin-block: 8px 14px;
+  }
+
+  /* ---------- the word list ---------- */
+
+  #bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding-bottom: 16px;
+  }
+  #bar p {
+    flex: 1 1 200px;
+    font-weight: 700;
+  }
+  #list {
+    border-top: 1px solid var(--line);
+  }
+  #list > li {
+    display: grid;
+    grid-template-columns: minmax(130px, 220px) 110px minmax(0, 1fr) auto;
+    gap: 4px 18px;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-block: 6px;
+  }
+  #list > li > * {
+    min-width: 0;
+  }
+  .w {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-align: start;
+    font-size: 20px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-decoration-color: var(--brand-mid);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .w:hover {
+    background: none;
+    text-decoration-color: var(--brand);
+  }
+  .n {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .n i {
+    height: 10px;
+    background: var(--button);
+    border-radius: 2px;
+    flex: none;
+  }
+  .f {
+    display: block;
+    font-size: 14px;
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .m {
+    display: block;
+    font-weight: 700;
+  }
+  .m em {
+    font-weight: 400;
+    font-style: normal;
+    color: var(--soft);
+    font-size: 14px;
+    margin-inline-start: 8px;
+  }
+  .g {
+    display: inline-block;
+    padding-block: 10px;
+    margin-inline-end: 12px;
+    color: var(--brand);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .g:hover {
+    color: var(--brand-dark);
+  }
+  .c {
+    overflow-wrap: anywhere;
+  }
+  .c small,
+  .all small {
+    color: var(--soft);
+    font-size: 14px;
+    margin-inline-end: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .all {
+    grid-column: 1/-1;
+    display: grid;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border-radius: 8px;
+  }
+  #more {
+    margin-top: 18px;
+  }
+  #empty {
+    padding-block: 30px 10px;
+  }
+
+  @media (max-width: 639px) {
+    .band {
+      padding-inline: 16px;
+    }
+    #learn label {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .card {
+      padding: 16px;
+    }
+    #list > li {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .c {
+      grid-column: 1/-1;
+      grid-row: 2;
+      padding-bottom: 6px;
+    }
+    .n i {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+    }
+  }
+}

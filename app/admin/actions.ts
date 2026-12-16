@@ -1,0 +1,256 @@
+'use server'
+
+import { randomUUID } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { endSession, requireAdmin, startSession } from '@/lib/admin-auth'
+import { DURATION_PATTERN, LEVELS, type Course, type FormState, type Section } from '@/lib/courses'
+import { deleteImage, imageExtension, readStore, saveImage, updateStore } from '@/lib/store'
+
+// Anyone can send a request straight to these functions without opening the
+// admin pages, so every one except logIn and logOut must call requireAdmin().
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024
+
+function text(formData: FormData, name: string, maxLength: number) {
+  const value = formData.get(name)
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+// ---------------------------------------------------------------- Login
+
+export type LoginState = { message: string; username: string } | undefined
+
+export async function logIn(_previous: LoginState, formData: FormData): Promise<LoginState> {
+  const username = text(formData, 'username', 50)
+  const password = formData.get('password')
+  const result = await startSession(username, typeof password === 'string' ? password : '')
+
+  if (result === 'ok') redirect('/admin')
+
+  const messages = {
+    invalid: 'Wrong username or password.',
+    locked: 'Too many wrong attempts. Wait one minute, then try again.',
+    'not-configured': 'The admin login has not been set up yet.',
+  }
+  return { message: messages[result], username }
+}
+
+export async function logOut() {
+  await endSession()
+  redirect('/admin/login')
+}
+
+// -------------------------------------------------------------- Courses
+
+function parseSections(json: string): { sections: Section[]; error?: string } {
+  let raw: unknown
+  try {
+    raw = JSON.parse(json || '[]')
+  } catch {
+    raw = null
+  }
+  if (!Array.isArray(raw)) return { sections: [], error: 'The course content could not be read.' }
+
+  const clean = (value: unknown, maxLength: number) =>
+    typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+
+  const sections: Section[] = []
+  for (const [index, item] of raw.slice(0, 100).entries()) {
+    const title = clean(item?.title, 150)
+    const lectures = (Array.isArray(item?.lectures) ? item.lectures : [])
+      .slice(0, 200)
+      .map((lecture: Record<string, unknown> | null) => ({
+        title: clean(lecture?.title, 150),
+        duration: clean(lecture?.duration, 10),
+      }))
+      .filter((lecture: Section['lectures'][number]) => lecture.title || lecture.duration)
+
+    if (!title && lectures.length === 0) continue
+    if (!title) return { sections, error: `Section ${index + 1} needs a title.` }
+    for (const lecture of lectures) {
+      if (!lecture.title) {
+        return { sections, error: `A lecture in "${title}" needs a title.` }
+      }
+      if (lecture.duration && !DURATION_PATTERN.test(lecture.duration)) {
+        return { sections, error: `Write the length of "${lecture.title}" like 05:20.` }
+      }
+    }
+    sections.push({ title, lectures })
+  }
+  return { sections }
+}
+
+async function readUpload(formData: FormData, name: string) {
+  const file = formData.get(name)
+  if (!(file instanceof File) || file.size === 0) return null
+  if (file.size > MAX_IMAGE_BYTES) return { error: 'Choose an image smaller than 4 MB.' }
+  const bytes = Buffer.from(await file.arrayBuffer())
+  const extension = imageExtension(bytes)
+  if (!extension) return { error: 'Choose a JPG, PNG or WebP image.' }
+  return { bytes, extension }
+}
+
+function uniqueSlug(title: string, id: string, courses: Course[]) {
+  const base =
+    title
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 80)
+      .replace(/^-+|-+$/g, '') || 'course'
+  const taken = new Set(courses.filter((course) => course.id !== id).map((course) => course.slug))
+  let slug = base
+  for (let number = 2; taken.has(slug); number++) slug = `${base}-${number}`
+  return slug
+}
+
+export async function saveCourse(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+
+  const courseId = text(formData, 'id', 50)
+  const publishing = formData.get('status') === 'published'
+  const errors: Record<string, string> = {}
+
+  const price = Number(text(formData, 'price', 20) || '0')
+  const level = text(formData, 'level', 30)
+  const { sections, error: sectionsError } = parseSections(text(formData, 'sections', 500_000))
+  const details = {
+    title: text(formData, 'title', 120),
+    description: text(formData, 'description', 600),
+    categoryId: text(formData, 'categoryId', 50),
+    level: LEVELS.find((option) => option === level) ?? LEVELS[0],
+    language: text(formData, 'language', 50) || 'English',
+    price: Math.round(price * 100) / 100,
+    instructor: text(formData, 'instructor', 80),
+    outcomes: text(formData, 'outcomes', 5000)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    sections,
+  }
+  const image = await readUpload(formData, 'image')
+  const avatar = await readUpload(formData, 'avatar')
+
+  if (!details.title) errors.title = 'Enter a title.'
+  if (!(price >= 0 && price <= 100_000)) errors.price = 'Enter a price from 0 to 100000.'
+  if (sectionsError) errors.sections = sectionsError
+  if (image?.error) errors.image = image.error
+  if (avatar?.error) errors.avatar = avatar.error
+  if (publishing) {
+    // A draft can be unfinished, but the public page needs these.
+    if (!details.description) errors.description = 'Enter a description before publishing.'
+    if (!details.categoryId) errors.categoryId = 'Choose a category before publishing.'
+    if (!details.instructor) errors.instructor = 'Enter the instructor before publishing.'
+    const saved = (await readStore()).courses.find((course) => course.id === courseId)
+    if (!image && !saved?.image) errors.image = 'Add a course image before publishing.'
+  }
+  if (Object.keys(errors).length > 0) {
+    return { message: 'The course was not saved. Fix the fields marked in red.', errors }
+  }
+
+  const newImage = image?.bytes ? await saveImage(image.bytes, image.extension) : ''
+  const newAvatar = avatar?.bytes ? await saveImage(avatar.bytes, avatar.extension) : ''
+
+  const result = await updateStore((store): { unused: string[]; failure?: FormState } => {
+    const discard = [newImage, newAvatar]
+    if (details.categoryId && !store.categories.some(({ id }) => id === details.categoryId)) {
+      const message = 'That category was deleted. Choose another one.'
+      return { unused: discard, failure: { message, errors: { categoryId: message } } }
+    }
+
+    const existing = store.courses.find((course) => course.id === courseId)
+    if (courseId && !existing) {
+      return { unused: discard, failure: { message: 'This course was deleted.' } }
+    }
+
+    const id = existing?.id ?? randomUUID()
+    const course: Course = {
+      rating: null,
+      reviews: 0,
+      ...existing,
+      ...details,
+      id,
+      // Keep the address of a public course, so links to it don't break.
+      slug:
+        existing?.status === 'published'
+          ? existing.slug
+          : uniqueSlug(details.title, id, store.courses),
+      status: publishing ? 'published' : 'draft',
+      image: newImage || existing?.image || '',
+      avatar: newAvatar || existing?.avatar || '',
+    }
+    if (existing) store.courses[store.courses.indexOf(existing)] = course
+    else store.courses.unshift(course)
+    return {
+      unused: [newImage && existing?.image, newAvatar && existing?.avatar].filter(
+        (address): address is string => Boolean(address)
+      ),
+    }
+  })
+
+  await Promise.all(result.unused.map(deleteImage))
+  if (result.failure) return result.failure
+
+  revalidatePath('/', 'layout')
+  redirect(`/admin?notice=${publishing ? 'published' : 'draft'}`)
+}
+
+export async function deleteCourse(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+  const id = text(formData, 'id', 50)
+
+  const removed = await updateStore((store) => {
+    const index = store.courses.findIndex((course) => course.id === id)
+    return index === -1 ? null : store.courses.splice(index, 1)[0]
+  })
+  if (removed) await Promise.all([removed.image, removed.avatar].map(deleteImage))
+
+  revalidatePath('/', 'layout')
+  redirect('/admin?notice=deleted')
+}
+
+// ----------------------------------------------------------- Categories
+
+export async function saveCategory(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+  const id = text(formData, 'id', 50)
+  const name = text(formData, 'name', 60)
+  if (!name) return { message: 'Enter a category name.' }
+
+  const problem = await updateStore((store) => {
+    const sameName = (other: { id: string; name: string }) =>
+      other.id !== id && other.name.toLowerCase() === name.toLowerCase()
+    if (store.categories.some(sameName)) return `There is already a category called "${name}".`
+
+    if (!id) {
+      store.categories.push({ id: randomUUID(), name })
+      return null
+    }
+    const category = store.categories.find((item) => item.id === id)
+    if (!category) return 'This category was deleted.'
+    category.name = name
+    return null
+  })
+  if (problem) return { message: problem }
+
+  revalidatePath('/', 'layout')
+}
+
+export async function deleteCategory(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+  const id = text(formData, 'id', 50)
+
+  const problem = await updateStore((store) => {
+    if (store.courses.some((course) => course.categoryId === id)) {
+      return 'Move its courses to another category first.'
+    }
+    store.categories = store.categories.filter((category) => category.id !== id)
+    return null
+  })
+  if (problem) return { message: problem }
+
+  revalidatePath('/', 'layout')
+}

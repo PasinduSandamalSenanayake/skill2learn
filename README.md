@@ -20,6 +20,20 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Admin Panel
+
+Courses and categories are managed at `/admin`. Nothing on the public site links to it.
+
+Choose the username and password before the first login, or any time you want to change them:
+
+```bash
+npm run admin:setup
+```
+
+This saves the username and a hash of the password in `.env.local`, and logs out anyone who was signed in. On a hosting service, add the three `ADMIN_` values from that file to its environment variables.
+
+Courses are saved in `data/store.json` and uploaded images in `data/uploads`. Git ignores both, so back up the `data` folder yourself. Hosts that don't keep files between deploys, such as Vercel, need a database instead: [`lib/store.ts`](lib/store.ts) is the only file to change.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
