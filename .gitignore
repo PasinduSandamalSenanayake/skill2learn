@@ -33,7 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# courses and uploads saved by the admin panel
+# the private key that Firebase downloads
+*-firebase-adminsdk-*.json
+
+# courses saved on this computer before the site used a database
 /data/
 
 # vercel

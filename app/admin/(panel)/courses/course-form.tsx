@@ -4,11 +4,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
 import { LEVELS, type Category, type Course } from '@/lib/courses'
+import { shrinkImage } from '@/lib/shrink-image'
 import { saveCourse } from '../../actions'
 import { Field, inputClass, primaryButton, secondaryButton } from '../../ui'
 import SectionsEditor from './sections-editor'
-
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 function ImageField({
   id,
@@ -17,6 +16,7 @@ function ImageField({
   error,
   current,
   shape,
+  maxSide,
 }: {
   id: string
   label: string
@@ -24,11 +24,38 @@ function ImageField({
   error?: string
   current?: string
   shape: string
+  /** Larger pictures are made this many pixels wide or tall before they are sent. */
+  maxSide: number
 }) {
   const [preview, setPreview] = useState('')
-  const [tooBig, setTooBig] = useState(false)
+  const [unusable, setUnusable] = useState(false)
   const source = preview || current
-  const shownError = tooBig ? 'Choose an image smaller than 4 MB.' : error
+  const shownError = unusable ? 'This picture can’t be used. Choose another JPG, PNG or WebP.' : error
+
+  async function choose(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    if (preview) URL.revokeObjectURL(preview)
+    setPreview('')
+    setUnusable(false)
+    if (!file) return input.setCustomValidity('')
+
+    // The browser won't send the form until this is cleared.
+    input.setCustomValidity('This picture is still being prepared. Try again in a moment.')
+    let small: File | undefined
+    try {
+      small = await shrinkImage(file, maxSide)
+    } catch {
+      // Handled below.
+    }
+    if (input.files?.[0] !== file) return // Another picture was chosen meanwhile.
+
+    const files = new DataTransfer()
+    if (small) files.items.add(small)
+    input.files = files.files
+    input.setCustomValidity('')
+    setUnusable(!small)
+    if (small) setPreview(URL.createObjectURL(small))
+  }
 
   return (
     <Field id={id} label={label} hint={hint} error={shownError}>
@@ -45,15 +72,7 @@ function ImageField({
           accept="image/jpeg,image/png,image/webp"
           aria-describedby={`${id}-note`}
           aria-invalid={shownError ? true : undefined}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            const big = file !== undefined && file.size > MAX_IMAGE_BYTES
-            // The server refuses very large uploads, so drop the file here.
-            if (big) event.target.value = ''
-            if (preview) URL.revokeObjectURL(preview)
-            setTooBig(big)
-            setPreview(file && !big ? URL.createObjectURL(file) : '')
-          }}
+          onChange={(event) => choose(event.currentTarget)}
           className="w-full min-w-0 text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
         />
       </div>
@@ -173,13 +192,29 @@ export default function CourseForm({
             />
           </Field>
         </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <input
+            type="checkbox"
+            name="comingSoon"
+            defaultChecked={course?.comingSoon}
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-emerald-700"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-slate-800">Coming soon</span>
+            <span className="mt-0.5 block text-sm text-slate-500">
+              For a course you’re still recording. It shows on the site with a “Coming soon” label,
+              and students can’t enrol yet.
+            </span>
+          </span>
+        </label>
         <ImageField
           id="image"
           label="Course image"
-          hint="JPG, PNG or WebP, up to 4 MB."
+          hint="JPG, PNG or WebP. Large pictures are made smaller for you."
           error={errors.image}
           current={course?.image}
           shape="h-24 w-32 rounded-lg"
+          maxSide={1600}
         />
       </section>
 
@@ -203,6 +238,7 @@ export default function CourseForm({
           error={errors.avatar}
           current={course?.avatar}
           shape="h-16 w-16 rounded-full"
+          maxSide={400}
         />
       </section>
 

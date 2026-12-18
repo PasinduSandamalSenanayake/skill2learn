@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 /**
- * A button that opens a panel of links. The panel closes when a link in it is
+ * A button that opens a panel of links. The panel closes when something in it is
  * used, on Escape, and when the visitor clicks or tabs away.
  */
 export default function Menu({
@@ -69,7 +69,7 @@ export default function Menu({
         id={panelId}
         hidden={!open}
         onClick={(event) => {
-          if ((event.target as Element).closest('a')) setOpen(false)
+          if ((event.target as Element).closest('a, button')) setOpen(false)
         }}
         className={`absolute z-40 border border-slate-200 bg-white shadow-xl ${panelClass}`}
       >

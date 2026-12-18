@@ -10,8 +10,8 @@
 const nextConfig = {
   experimental: {
     serverActions: {
-      // Room for a course image and an instructor photo of up to 4 MB each.
-      bodySizeLimit: '9mb',
+      // Room for a course image and an instructor photo of up to 900 KB each.
+      bodySizeLimit: '3mb',
     },
   },
   images: {

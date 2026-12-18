@@ -1,7 +1,6 @@
 import { readImage } from '@/lib/store'
 
-// Next.js only serves files that were in public/ at build time, so images
-// uploaded from the admin panel are served from here instead.
+// Images uploaded from the admin panel are kept in the database and served from here.
 export async function GET(_request: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params
   const image = await readImage(name)
@@ -12,7 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ nam
       'Content-Type': image.type,
       'X-Content-Type-Options': 'nosniff',
       // Every upload gets a new name, so a copy never goes out of date.
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      // s-maxage lets the host keep a copy too, so the database is rarely asked.
+      'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
     },
   })
 }

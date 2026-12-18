@@ -1,6 +1,8 @@
 import Form from 'next/form'
 import Link from 'next/link'
 import { readStore } from '@/lib/store'
+import Account, { AccountMenuItems } from './account'
+import AuthDialog from './auth-dialog'
 import Icon from './icons'
 import Logo from './logo'
 import Menu from './menu'
@@ -54,17 +56,12 @@ export default async function Header({ query = '' }: { query?: string }) {
                   {label}
                 </Link>
               ))}
-              <Link href="/login" className={`${menuLink} sm:hidden`}>
-                Log in
-              </Link>
-              <Link href="/login" className={`${menuLink} sm:hidden`}>
-                Join Us
-              </Link>
+              <AccountMenuItems className={menuLink} />
             </div>
           </nav>
         </Menu>
 
-        <Link href="/" aria-label="Skill2Learn Academy home">
+        <Link href="/" aria-label="Learn4Skill Academy home">
           <Logo className="text-xl sm:text-2xl" />
         </Link>
 
@@ -117,21 +114,10 @@ export default async function Header({ query = '' }: { query?: string }) {
           ))}
         </nav>
 
-        <div className="ml-auto hidden items-center gap-2 sm:flex">
-          <Link
-            href="/login"
-            className="rounded-lg border border-slate-900 px-4 py-2.5 text-sm font-bold text-slate-900 transition-colors hover:bg-emerald-50"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/login"
-            className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:border-emerald-600 hover:bg-emerald-600"
-          >
-            Join Us
-          </Link>
-        </div>
+        <Account />
       </div>
+
+      <AuthDialog />
     </header>
   )
 }

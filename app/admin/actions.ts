@@ -5,16 +5,27 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { endSession, requireAdmin, startSession } from '@/lib/admin-auth'
 import { DURATION_PATTERN, LEVELS, type Course, type FormState, type Section } from '@/lib/courses'
+import { NotConnectedError } from '@/lib/firestore'
+import { MAX_IMAGE_BYTES } from '@/lib/shrink-image'
 import { deleteImage, imageExtension, readStore, saveImage, updateStore } from '@/lib/store'
 
 // Anyone can send a request straight to these functions without opening the
 // admin pages, so every one except logIn and logOut must call requireAdmin().
 
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024
-
 function text(formData: FormData, name: string, maxLength: number) {
   const value = formData.get(name)
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+/** Runs a save. When the database can't be reached, the form stays open with everything in it. */
+async function attempt(save: () => Promise<FormState>): Promise<FormState> {
+  try {
+    return await save()
+  } catch (error) {
+    if (error instanceof NotConnectedError) return { message: error.message }
+    console.error(error)
+    return { message: 'This could not be saved. Check your internet connection, then try again.' }
+  }
 }
 
 // ---------------------------------------------------------------- Login
@@ -84,7 +95,7 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
 async function readUpload(formData: FormData, name: string) {
   const file = formData.get(name)
   if (!(file instanceof File) || file.size === 0) return null
-  if (file.size > MAX_IMAGE_BYTES) return { error: 'Choose an image smaller than 4 MB.' }
+  if (file.size > MAX_IMAGE_BYTES) return { error: 'This image is too large. Choose a smaller one.' }
   const bytes = Buffer.from(await file.arrayBuffer())
   const extension = imageExtension(bytes)
   if (!extension) return { error: 'Choose a JPG, PNG or WebP image.' }
@@ -108,9 +119,18 @@ function uniqueSlug(title: string, id: string, courses: Course[]) {
 
 export async function saveCourse(_previous: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin()
-
-  const courseId = text(formData, 'id', 50)
   const publishing = formData.get('status') === 'published'
+
+  const failure = await attempt(() => storeCourse(formData, publishing))
+  if (failure) return failure
+
+  revalidatePath('/', 'layout')
+  const comingSoon = formData.get('comingSoon') === 'on'
+  redirect(`/admin?notice=${publishing ? (comingSoon ? 'coming-soon' : 'published') : 'draft'}`)
+}
+
+async function storeCourse(formData: FormData, publishing: boolean): Promise<FormState> {
+  const courseId = text(formData, 'id', 50)
   const errors: Record<string, string> = {}
 
   const price = Number(text(formData, 'price', 20) || '0')
@@ -121,6 +141,7 @@ export async function saveCourse(_previous: FormState, formData: FormData): Prom
     description: text(formData, 'description', 600),
     categoryId: text(formData, 'categoryId', 50),
     level: LEVELS.find((option) => option === level) ?? LEVELS[0],
+    comingSoon: formData.get('comingSoon') === 'on',
     language: text(formData, 'language', 50) || 'English',
     price: Math.round(price * 100) / 100,
     instructor: text(formData, 'instructor', 80),
@@ -192,21 +213,22 @@ export async function saveCourse(_previous: FormState, formData: FormData): Prom
   })
 
   await Promise.all(result.unused.map(deleteImage))
-  if (result.failure) return result.failure
-
-  revalidatePath('/', 'layout')
-  redirect(`/admin?notice=${publishing ? 'published' : 'draft'}`)
+  return result.failure
 }
 
 export async function deleteCourse(_previous: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin()
   const id = text(formData, 'id', 50)
 
-  const removed = await updateStore((store) => {
-    const index = store.courses.findIndex((course) => course.id === id)
-    return index === -1 ? null : store.courses.splice(index, 1)[0]
+  const failure = await attempt(async () => {
+    const removed = await updateStore((store) => {
+      const index = store.courses.findIndex((course) => course.id === id)
+      return index === -1 ? null : store.courses.splice(index, 1)[0]
+    })
+    if (removed) await Promise.all([removed.image, removed.avatar].map(deleteImage))
+    return undefined
   })
-  if (removed) await Promise.all([removed.image, removed.avatar].map(deleteImage))
+  if (failure) return failure
 
   revalidatePath('/', 'layout')
   redirect('/admin?notice=deleted')
@@ -220,21 +242,25 @@ export async function saveCategory(_previous: FormState, formData: FormData): Pr
   const name = text(formData, 'name', 60)
   if (!name) return { message: 'Enter a category name.' }
 
-  const problem = await updateStore((store) => {
-    const sameName = (other: { id: string; name: string }) =>
-      other.id !== id && other.name.toLowerCase() === name.toLowerCase()
-    if (store.categories.some(sameName)) return `There is already a category called "${name}".`
+  const failure = await attempt(() =>
+    updateStore((store) => {
+      const sameName = (other: { id: string; name: string }) =>
+        other.id !== id && other.name.toLowerCase() === name.toLowerCase()
+      if (store.categories.some(sameName)) {
+        return { message: `There is already a category called "${name}".` }
+      }
 
-    if (!id) {
-      store.categories.push({ id: randomUUID(), name })
-      return null
-    }
-    const category = store.categories.find((item) => item.id === id)
-    if (!category) return 'This category was deleted.'
-    category.name = name
-    return null
-  })
-  if (problem) return { message: problem }
+      if (!id) {
+        store.categories.push({ id: randomUUID(), name })
+        return undefined
+      }
+      const category = store.categories.find((item) => item.id === id)
+      if (!category) return { message: 'This category was deleted.' }
+      category.name = name
+      return undefined
+    })
+  )
+  if (failure) return failure
 
   revalidatePath('/', 'layout')
 }
@@ -243,14 +269,16 @@ export async function deleteCategory(_previous: FormState, formData: FormData): 
   await requireAdmin()
   const id = text(formData, 'id', 50)
 
-  const problem = await updateStore((store) => {
-    if (store.courses.some((course) => course.categoryId === id)) {
-      return 'Move its courses to another category first.'
-    }
-    store.categories = store.categories.filter((category) => category.id !== id)
-    return null
-  })
-  if (problem) return { message: problem }
+  const failure = await attempt(() =>
+    updateStore((store) => {
+      if (store.courses.some((course) => course.categoryId === id)) {
+        return { message: 'Move its courses to another category first.' }
+      }
+      store.categories = store.categories.filter((category) => category.id !== id)
+      return undefined
+    })
+  )
+  if (failure) return failure
 
   revalidatePath('/', 'layout')
 }

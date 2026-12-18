@@ -1,98 +1,110 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { cache } from 'react'
+import type { DocumentData, QuerySnapshot, Transaction } from 'firebase-admin/firestore'
 import type { Category, Course } from './courses'
+import { database, isConnected } from './firestore'
 
-// Courses live in data/store.json and uploaded images in data/uploads.
-// This is the only file that knows that, so moving to a database such as
-// Supabase later means changing this file and nothing else.
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const STORE_FILE = path.join(DATA_DIR, 'store.json')
-const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
+// Firestore holds three collections: "categories" and "courses" have one document for each
+// item, and "images" has one for each uploaded picture. Firebase's own file storage needs
+// its paid plan. This is the only file that knows where pictures are kept, so moving them
+// elsewhere later means changing saveImage, readImage and deleteImage.
 
 export type Store = { categories: Category[]; courses: Course[] }
 
-/** What the site shows until the first change is saved in the admin panel. */
-const SEED: Store = {
-  categories: [
-    { id: 'data-science', name: 'Data Science' },
-    { id: 'web-development', name: 'Web Development' },
-    { id: 'ui-ux-design', name: 'UI/UX Design' },
-  ],
-  courses: [
-    {
-      id: '1',
-      slug: 'learn-python-programming-for-machine-learning',
-      status: 'published',
-      title: 'Learn Python Programming for Machine Learning',
-      description:
-        'Start with Python basics and work up to training your first machine learning models.',
-      categoryId: 'data-science',
-      level: 'Beginner',
-      language: 'English',
-      price: 0,
-      instructor: 'Sandamal Senanayake',
-      avatar: '/profile.png',
-      image: '/free2.png',
-      outcomes: [],
-      sections: [],
-      rating: 4.5,
-      reviews: 120,
-    },
-  ],
+function items<T>(snapshot: QuerySnapshot<DocumentData>) {
+  return snapshot.docs.map((document) => {
+    const { createdAt = 0, ...fields } = document.data()
+    return { createdAt: Number(createdAt), item: { ...fields, id: document.id } as T }
+  })
 }
 
-function isMissing(error: unknown) {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT'
+/** Categories keep the order they were added in. Courses start with the newest. */
+function toStore(categories: QuerySnapshot, courses: QuerySnapshot): Store {
+  return {
+    categories: items<Category>(categories)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map(({ item }) => item),
+    courses: items<Course>(courses)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(({ item }) => item),
+  }
 }
 
-export async function readStore(): Promise<Store> {
+/** Until the database is connected, the site shows what was saved on this computer before. */
+async function readLocalFile(): Promise<Store> {
+  if (process.env.NODE_ENV === 'production') {
+    // Stop here instead of putting an empty site online.
+    throw new Error('FIREBASE_SERVICE_ACCOUNT is missing. The README explains how to add it.')
+  }
   try {
-    return JSON.parse(await readFile(STORE_FILE, 'utf8'))
+    const file = path.join(/* turbopackIgnore: true */ process.cwd(), 'data', 'store.json')
+    return JSON.parse(await readFile(file, 'utf8'))
   } catch (error) {
-    // Only a missing file falls back to the seed. A damaged one must not be
-    // silently replaced.
-    if (isMissing(error)) return structuredClone(SEED)
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { categories: [], courses: [] }
     throw error
   }
 }
 
-async function writeStore(store: Store) {
-  await mkdir(DATA_DIR, { recursive: true })
-  const temporary = `${STORE_FILE}.tmp`
-  await writeFile(temporary, JSON.stringify(store, null, 2))
-  // Renaming swaps the whole file at once, so a crash can't leave half of it.
-  // Windows refuses while an antivirus scan has the file open, so try again.
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await rename(temporary, STORE_FILE)
-    } catch (error) {
-      if (attempt === 5) throw error
-      await new Promise((resolve) => setTimeout(resolve, attempt * 50))
-    }
-  }
-}
+/** Several parts of a page ask for this, so cache() reads the database once for all of them. */
+export const readStore = cache(async (): Promise<Store> => {
+  if (!isConnected) return readLocalFile()
+  const db = database()
+  const [categories, courses] = await Promise.all([
+    db.collection('categories').get(),
+    db.collection('courses').get(),
+  ])
+  return toStore(categories, courses)
+})
 
-// Shared through globalThis because the dev server can load this file twice.
-const shared = globalThis as typeof globalThis & { storeQueue?: Promise<unknown> }
+/** Firestore's error number for a lost connection. */
+const UNAVAILABLE = 14
 
-/** Runs changes one at a time so two saves can't overwrite each other. */
+/**
+ * Reads everything, lets `change` edit it, then saves only what is different. Firestore
+ * runs `change` again if someone else saved in between, so it must not do anything else.
+ */
 export function updateStore<T>(change: (store: Store) => T): Promise<T> {
-  const run = async () => {
-    const store = await readStore()
-    const result = change(store)
-    await writeStore(store)
+  const db = database()
+  const read = (transaction: Transaction, name: string) =>
+    transaction.get(db.collection(name)).catch((error) => {
+      // Without a connection, Firestore would start over for almost a minute. It only does
+      // that for its own errors, so passing on a plain one ends it here.
+      if (error.code === UNAVAILABLE) throw new Error('Firestore can’t be reached.', { cause: error })
+      throw error
+    })
+
+  return db.runTransaction(async (transaction) => {
+    const before = toStore(
+      await read(transaction, 'categories'),
+      await read(transaction, 'courses')
+    )
+    const after = structuredClone(before)
+    const result = change(after)
+
+    for (const name of ['categories', 'courses'] as const) {
+      const old = new Map<string, string>(before[name].map((item) => [item.id, JSON.stringify(item)]))
+      for (const { id, ...fields } of after[name]) {
+        const document = db.collection(name).doc(id)
+        if (!old.has(id)) transaction.create(document, { ...fields, createdAt: Date.now() })
+        else if (old.get(id) !== JSON.stringify({ ...fields, id })) transaction.update(document, fields)
+        old.delete(id)
+      }
+      // Whatever is left was removed by `change`.
+      for (const id of old.keys()) transaction.delete(db.collection(name).doc(id))
+    }
     return result
-  }
-  const result = (shared.storeQueue ?? Promise.resolve()).then(run, run)
-  shared.storeQueue = result.catch(() => {})
-  return result
+  })
 }
 
+/** Courses that are ready come first, then the ones still being recorded. */
 export async function getPublishedCourses() {
   const { courses } = await readStore()
-  return courses.filter((course) => course.status === 'published')
+  return courses
+    .filter((course) => course.status === 'published')
+    .sort((a, b) => Number(Boolean(a.comingSoon)) - Number(Boolean(b.comingSoon)))
 }
 
 export async function getPublishedCourse(slug: string) {
@@ -119,28 +131,25 @@ export function imageExtension(bytes: Buffer): keyof typeof IMAGE_TYPES | null {
 /** Saves an image and returns its address on the site. */
 export async function saveImage(bytes: Buffer, extension: keyof typeof IMAGE_TYPES) {
   const name = `${randomUUID()}.${extension}`
-  await mkdir(UPLOADS_DIR, { recursive: true })
-  await writeFile(path.join(UPLOADS_DIR, name), bytes)
+  await database().collection('images').doc(name).create({ bytes, createdAt: Date.now() })
   return `/uploads/${name}`
 }
 
 export async function readImage(name: string) {
   const extension = IMAGE_NAME.exec(name)?.[1] as keyof typeof IMAGE_TYPES | undefined
-  if (!extension) return null
-  try {
-    return { bytes: await readFile(path.join(UPLOADS_DIR, name)), type: IMAGE_TYPES[extension] }
-  } catch (error) {
-    if (isMissing(error)) return null
-    throw error
-  }
+  if (!extension || !isConnected) return null
+  const bytes: Buffer | undefined = (await database().collection('images').doc(name).get()).get('bytes')
+  return bytes ? { bytes, type: IMAGE_TYPES[extension] } : null
 }
 
 /** Deletes an uploaded image. Ignores images that ship with the site. */
 export async function deleteImage(address: string) {
   const name = address.replace('/uploads/', '')
   if (!address.startsWith('/uploads/') || !IMAGE_NAME.test(name)) return
-  await unlink(path.join(UPLOADS_DIR, name)).catch((error) => {
-    // The course is already saved, so a leftover file is not worth failing for.
-    if (!isMissing(error)) console.error(`Could not delete ${address}`, error)
-  })
+  try {
+    await database().collection('images').doc(name).delete()
+  } catch (error) {
+    // The course is already saved, so a leftover image is not worth failing for.
+    console.error(`Could not delete ${address}`, error)
+  }
 }
