@@ -6,7 +6,7 @@ import Icon from '@/app/components/icons'
 import CvBuilder from './CvBuilder'
 
 export const metadata: Metadata = {
-  title: 'ATS Friendly CV Maker | Skill2Learn Academy',
+  title: 'ATS Friendly CV Maker | Learn4Skill Academy',
   description:
     'Make a clean, ATS friendly CV and download it as a PDF. Free, no account, and your details stay in your browser.',
 }

@@ -9,6 +9,7 @@ import DeleteButton from './delete-button'
 
 const NOTICES: Record<string, string> = {
   published: 'Course saved. It is live on the site.',
+  'coming-soon': 'Course saved. It shows on the site as “Coming soon”.',
   draft: 'Course saved as a draft. Only you can see it.',
   deleted: 'Course deleted.',
 }
@@ -67,12 +68,14 @@ export default async function AdminCoursesPage({
                 </div>
                 <span
                   className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    course.status === 'published'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-900'
+                    course.status === 'draft'
+                      ? 'bg-amber-100 text-amber-900'
+                      : course.comingSoon
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-emerald-100 text-emerald-800'
                   }`}
                 >
-                  {course.status === 'published' ? 'Published' : 'Draft'}
+                  {course.status === 'draft' ? 'Draft' : course.comingSoon ? 'Coming soon' : 'Published'}
                 </span>
                 <div className="flex items-center gap-5 text-sm font-semibold">
                   {course.status === 'published' && (

@@ -8,7 +8,7 @@ import Menu from '@/app/components/menu'
 import { LEVELS, plural } from '@/lib/courses'
 import { getPublishedCourses, readStore } from '@/lib/store'
 
-export const metadata: Metadata = { title: 'Courses | Skill2Learn Academy' }
+export const metadata: Metadata = { title: 'Courses | Learn4Skill Academy' }
 
 const PRICES = [
   { id: 'free', name: 'Free' },

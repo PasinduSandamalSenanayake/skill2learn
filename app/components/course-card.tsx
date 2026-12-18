@@ -25,6 +25,11 @@ export default function CourseCard({
           sizes="(max-width: 640px) 90vw, (max-width: 1024px) 50vw, 400px"
           className="object-cover"
         />
+        {course.comingSoon && (
+          <span className="absolute left-2 top-2 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-bold text-white shadow">
+            Coming soon
+          </span>
+        )}
       </div>
 
       <h3 className="line-clamp-2 font-bold leading-snug text-slate-900 transition-colors group-hover:text-emerald-600">

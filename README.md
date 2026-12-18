@@ -32,7 +32,41 @@ npm run admin:setup
 
 This saves the username and a hash of the password in `.env.local`, and logs out anyone who was signed in. On a hosting service, add the three `ADMIN_` values from that file to its environment variables.
 
-Courses are saved in `data/store.json` and uploaded images in `data/uploads`. Git ignores both, so back up the `data` folder yourself. Hosts that don't keep files between deploys, such as Vercel, need a database instead: [`lib/store.ts`](lib/store.ts) is the only file to change.
+## Database
+
+Categories, courses and uploaded images are saved in Firestore. To connect it:
+
+1. In the [Firebase console](https://console.firebase.google.com), create a Firestore database in production mode.
+2. Under Project settings, Service accounts, choose **Generate new private key**.
+3. Run this and drag the downloaded file into the window:
+
+```bash
+npm run firebase:setup
+```
+
+This saves the key as `FIREBASE_SERVICE_ACCOUNT` in `.env.local`, and copies the courses from `data/store.json` if the database is empty. Restart the site, and delete the downloaded file: anyone who has it can change the database. On a hosting service, add `FIREBASE_SERVICE_ACCOUNT` to its environment variables.
+
+Keep Firestore's security rules closed to everyone. The site uses the private key on the server, which the rules don't limit.
+
+Pictures are made smaller in the browser and kept in Firestore, because Firebase's file storage needs its paid plan. To keep them somewhere else, change the image functions in [`lib/store.ts`](lib/store.ts).
+
+## Student Login
+
+"Log in", "Join Us" and "Enroll Now" open a popup that uses Firebase Authentication. Until it is connected, the popup says that login isn't ready.
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Under Authentication, Sign-in method, turn on **Email/Password** and **Google**.
+3. Under Authentication, Settings, Authorized domains, add `localhost` if it isn't listed. Add the site's own address there before it goes online.
+4. Under Project settings, General, Your apps, add a web app and copy these four values into `.env.local`:
+
+```bash
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+```
+
+Restart the site afterwards. On a hosting service, add the same four values to its environment variables and deploy again.
 
 ## Learn More
 

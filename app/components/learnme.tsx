@@ -15,11 +15,11 @@ export default function LearnMeSection() {
       <div className="grid items-center gap-10 rounded-3xl bg-slate-900 px-6 py-12 sm:px-10 lg:grid-cols-[5fr_6fr] lg:py-16">
         <div>
           <h2 className="text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-            Growth Skill With <span className="text-emerald-500">Skill2Learn</span> Academy &
+            Growth Skill With <span className="text-emerald-500">Learn4Skill</span> Academy &
             Accelerate to your Better future
           </h2>
           <p className="mt-4 leading-relaxed text-slate-300">
-            Embrace the transformative journey of learning with SkillLearn. Knowledge becomes a
+            Embrace the transformative journey of learning with Learn4Skill. Knowledge becomes a
             catalyst for progress and innovation.
           </p>
 

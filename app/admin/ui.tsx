@@ -12,7 +12,7 @@ export const secondaryButton =
 export function Logo() {
   return (
     <span className="flex items-center gap-1 text-lg font-black tracking-tight text-slate-900">
-      SKILL2LEARN
+      LEARN4SKILL
       <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
       <span className="text-sm font-semibold text-emerald-700">Admin</span>
     </span>

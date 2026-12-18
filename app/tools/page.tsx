@@ -4,7 +4,7 @@ import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon from '@/app/components/icons'
 
-export const metadata: Metadata = { title: 'Tools | Skill2Learn Academy' }
+export const metadata: Metadata = { title: 'Tools | Learn4Skill Academy' }
 
 /** A CV page with a tick, drawn in the site's colours. */
 const cvArtwork = (

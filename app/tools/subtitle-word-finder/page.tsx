@@ -6,7 +6,7 @@ import Icon from '@/app/components/icons'
 import WordFinder from './WordFinder'
 
 export const metadata: Metadata = {
-  title: 'Subtitle Word Finder | Skill2Learn Academy',
+  title: 'Subtitle Word Finder | Learn4Skill Academy',
   description:
     'Find and learn the different words in a subtitle file. Free, no account, and your files stay in your browser.',
 }

@@ -7,7 +7,7 @@ const COMPANY = [
   { href: '/', label: 'Home' },
   { href: '/courses', label: 'Courses' },
   { href: '#', label: 'Instructor' },
-  { href: '#', label: 'About SkillLearn' },
+  { href: '#', label: 'About Learn4Skill' },
 ]
 
 const HELP = [
@@ -107,7 +107,7 @@ export default async function Footer() {
       <div className="border-t border-emerald-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-6 sm:px-6">
           <Logo className="text-xl" />
-          <p className="text-sm text-slate-600">© {new Date().getFullYear()} Skill2Learn Academy</p>
+          <p className="text-sm text-slate-600">© {new Date().getFullYear()} Learn4Skill Academy</p>
           <ul className="flex items-center gap-2 sm:ml-auto">
             {SOCIAL.map(({ label, path }) => (
               <li key={label}>

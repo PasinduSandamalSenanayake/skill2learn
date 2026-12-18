@@ -11,6 +11,8 @@ export type Course = {
   /** The last part of the public address: /courses/<slug> */
   slug: string
   status: 'draft' | 'published'
+  /** Still being recorded: it shows on the site, but nobody can enrol yet. */
+  comingSoon?: boolean
   title: string
   description: string
   categoryId: string

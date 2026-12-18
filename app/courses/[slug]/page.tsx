@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { EnrollButton } from '@/app/components/account'
 import CourseContent from '@/app/components/course-content'
 import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
@@ -8,6 +9,12 @@ import Icon, { Star } from '@/app/components/icons'
 import InstructorPhoto from '@/app/components/instructor-photo'
 import { formatLength, formatPrice, lectureTotals, plural } from '@/lib/courses'
 import { getPublishedCourse } from '@/lib/store'
+
+// Builds each course page on its first visit and keeps it until something is saved in the
+// admin panel, so visits don't each read the database.
+export function generateStaticParams() {
+  return []
+}
 
 export default async function CourseDetailsPage({ 
   params 
@@ -51,6 +58,11 @@ export default async function CourseDetailsPage({
               <p className="mt-4 text-lg leading-relaxed text-slate-300">{course.description}</p>
 
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-slate-300">
+                {course.comingSoon && (
+                  <span className="rounded bg-blue-600 px-2 py-1 text-xs font-bold text-white">
+                    Coming soon
+                  </span>
+                )}
                 <span className="rounded bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">
                   {course.level}
                 </span>
@@ -94,12 +106,18 @@ export default async function CourseDetailsPage({
               <div className="p-6">
                 <p className="text-3xl font-bold text-slate-900">{formatPrice(course.price)}</p>
 
-                <Link 
-                  href="/login" 
-                  className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600"
-                >
-                  Enroll Now
-                </Link>
+                {course.comingSoon ? (
+                  <>
+                    <p className="mt-5 rounded-lg bg-slate-100 py-3.5 text-center font-bold text-slate-600">
+                      Coming soon
+                    </p>
+                    <p className="mt-3 text-sm text-slate-600">
+                      We’re recording this course now. Check back soon to enrol.
+                    </p>
+                  </>
+                ) : (
+                  <EnrollButton className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600" />
+                )}
 
                 <ul className="mt-5 space-y-2.5 text-sm text-slate-600">
                   <li className="flex items-center gap-3">
