@@ -68,6 +68,28 @@ NEXT_PUBLIC_FIREBASE_APP_ID=
 
 Restart the site afterwards. On a hosting service, add the same four values to its environment variables and deploy again.
 
+## Course Videos
+
+Videos are kept in a [Bunny Stream](https://bunny.net/stream/) library. Its number is in [`lib/bunny.ts`](lib/bunny.ts). To connect it:
+
+1. Upload the videos to the library. A collection for each course keeps them tidy.
+2. In the library's **Security** settings, turn on **Embed view token authentication**, and add the site's addresses (and `localhost`) under **Allowed domains**.
+3. Run this and paste the two keys it asks for:
+
+```bash
+npm run bunny:setup
+```
+
+This saves `BUNNY_STREAM_API_KEY` and `BUNNY_STREAM_TOKEN_KEY` in `.env.local`. Restart the site. On a hosting service, add both to its environment variables and deploy again.
+
+In the admin panel, choose each lecture's video when you edit a course. Who can watch:
+
+- A lecture marked **Free preview**: everyone.
+- A free course: everyone who logs in. They are listed on the admin **Students** page.
+- A paid course: students added on the **Students** page, after they have confirmed their email. Students buy on WhatsApp: put the number in `WHATSAPP_NUMBER` in [`lib/site.ts`](lib/site.ts).
+
+The site signs every video link, and a link stops working after six hours.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

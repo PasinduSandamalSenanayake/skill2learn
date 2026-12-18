@@ -6,9 +6,11 @@ import { usePathname } from 'next/navigation'
 export default function PanelNav() {
   const pathname = usePathname()
   const onCategories = pathname.startsWith('/admin/categories')
+  const onStudents = pathname.startsWith('/admin/students')
   const links = [
-    { href: '/admin', label: 'Courses', current: !onCategories },
+    { href: '/admin', label: 'Courses', current: !onCategories && !onStudents },
     { href: '/admin/categories', label: 'Categories', current: onCategories },
+    { href: '/admin/students', label: 'Students', current: onStudents },
   ]
 
   return (

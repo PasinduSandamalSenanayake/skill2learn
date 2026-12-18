@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
+import type { Video } from '@/lib/bunny'
 import { LEVELS, type Category, type Course } from '@/lib/courses'
 import { shrinkImage } from '@/lib/shrink-image'
 import { saveCourse } from '../../actions'
@@ -83,9 +84,15 @@ function ImageField({
 export default function CourseForm({
   categories,
   course,
+  videos,
+  videoProblem,
 }: {
   categories: Category[]
   course?: Course
+  /** The Bunny library's videos. null when the API key is missing or Bunny failed. */
+  videos: Video[] | null
+  /** Why the videos couldn't be loaded, when Bunny failed. */
+  videoProblem?: string
 }) {
   const [state, action, pending] = useActionState(saveCourse, undefined)
   const formRef = useRef<HTMLFormElement>(null)
@@ -255,7 +262,23 @@ export default function CourseForm({
             className={inputClass}
           />
         </Field>
-        <SectionsEditor initial={course?.sections ?? []} error={errors.sections} />
+        {videos ? (
+          <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            Choose each lecture’s video from your Bunny library. Anyone can watch a lecture marked
+            “Free preview”, even without an account.
+          </p>
+        ) : (
+          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {videoProblem ?? (
+              <>
+                Your Bunny videos aren’t connected yet. In the project folder, run{' '}
+                <code className="font-semibold">npm run bunny:setup</code>, then restart the site.
+              </>
+            )}{' '}
+            Until then, you can paste each video’s ID from Bunny.
+          </p>
+        )}
+        <SectionsEditor initial={course?.sections ?? []} error={errors.sections} videos={videos} />
       </section>
 
       {state?.message && (

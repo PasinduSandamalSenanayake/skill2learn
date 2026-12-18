@@ -1,11 +1,19 @@
 'use client'
 
+import Link from 'next/link'
 import { useId, useState } from 'react'
-import { lectureSummary, plural, type Section } from '@/lib/courses'
+import { lectureSummary, plural, type PublicSection } from '@/lib/courses'
 import Icon from './icons'
 
-/** The list of sections and lectures. The first section starts open. */
-export default function CourseContent({ sections }: { sections: Section[] }) {
+/**
+ * The list of sections and lectures. The first section starts open. With `slug`, free
+ * preview lectures link to the classroom.
+ */
+export default function CourseContent({ sections, slug }: { sections: PublicSection[]; slug?: string }) {
+  // Where each section's lesson numbers start: they count every lecture from 1.
+  const firstLesson = sections.map((_, i) =>
+    sections.slice(0, i).reduce((total, section) => total + section.lectures.length, 1)
+  )
   const [open, setOpen] = useState(() => sections.map((_, i) => i === 0))
   const id = useId()
   const allOpen = open.every(Boolean)
@@ -57,6 +65,14 @@ export default function CourseContent({ sections }: { sections: Section[] }) {
                 >
                   <Icon name="play" className="h-5 w-5 text-emerald-500" />
                   <span className="flex-1">{lecture.title}</span>
+                  {slug && lecture.preview && (
+                    <Link
+                      href={`/courses/${slug}/learn?lesson=${firstLesson[i] + j}`}
+                      className="font-bold text-emerald-700 underline underline-offset-4 hover:text-emerald-800"
+                    >
+                      Preview
+                    </Link>
+                  )}
                   <span className="tabular-nums text-slate-500">{lecture.duration}</span>
                 </li>
               ))}

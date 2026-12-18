@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "admin:setup": "node scripts/admin-setup.mjs",
+    "bunny:setup": "node scripts/bunny-setup.mjs",
     "firebase:setup": "node scripts/firebase-setup.mjs"
   },
   "dependencies": {

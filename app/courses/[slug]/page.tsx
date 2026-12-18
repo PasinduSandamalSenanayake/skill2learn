@@ -7,7 +7,7 @@ import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon, { Star } from '@/app/components/icons'
 import InstructorPhoto from '@/app/components/instructor-photo'
-import { formatLength, formatPrice, lectureTotals, plural } from '@/lib/courses'
+import { formatLength, formatPrice, lectureTotals, plural, publicSections } from '@/lib/courses'
 import { getPublishedCourse } from '@/lib/store'
 
 // Builds each course page on its first visit and keeps it until something is saved in the
@@ -26,6 +26,9 @@ export default async function CourseDetailsPage({
   if (!course) notFound()
 
   const { count, seconds } = lectureTotals(course.sections)
+  // Only the public parts go to the browser: never which video a lecture plays.
+  const sections = publicSections(course.sections)
+  const firstPreview = sections.flatMap((section) => section.lectures).findIndex((lecture) => lecture.preview) + 1
   const includes = [
     count > 0 && { icon: 'play' as const, label: plural(count, 'lecture') },
     seconds > 0 && { icon: 'clock' as const, label: `${formatLength(seconds)} in total` },
@@ -116,7 +119,22 @@ export default async function CourseDetailsPage({
                     </p>
                   </>
                 ) : (
-                  <EnrollButton className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600" />
+                  <>
+                    <EnrollButton
+                      slug={course.slug}
+                      title={course.title}
+                      price={course.price}
+                      className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600"
+                    />
+                    {firstPreview > 0 && (
+                      <Link
+                        href={`/courses/${course.slug}/learn?lesson=${firstPreview}`}
+                        className="mt-3 block w-full rounded-lg border border-slate-900 py-3 text-center font-bold text-slate-900 transition-colors hover:bg-emerald-50"
+                      >
+                        Watch a free preview
+                      </Link>
+                    )}
+                  </>
                 )}
 
                 <ul className="mt-5 space-y-2.5 text-sm text-slate-600">
@@ -164,7 +182,9 @@ export default async function CourseDetailsPage({
               </ul>
             </section>
 
-            {course.sections.length > 0 && <CourseContent sections={course.sections} />}
+            {sections.length > 0 && (
+              <CourseContent sections={sections} slug={course.comingSoon ? undefined : course.slug} />
+            )}
 
             {course.outcomes.length === 0 && course.sections.length === 0 && (
               <p className="text-slate-600">The full course content will be added soon.</p>
