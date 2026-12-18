@@ -5,9 +5,14 @@ import { useSyncExternalStore } from 'react'
 import type { Student } from './firebase-auth'
 
 export type AuthView = 'login' | 'signup' | 'reset' | 'confirm'
-type State = { view: AuthView | null; student: Student | null }
+type State = {
+  view: AuthView | null
+  student: Student | null
+  /** False until Firebase has said whether anyone is logged in. */
+  known: boolean
+}
 
-const INITIAL: State = { view: null, student: null }
+const INITIAL: State = { view: null, student: null, known: false }
 let state = INITIAL
 const listeners = new Set<() => void>()
 
@@ -49,11 +54,12 @@ let watching = false
 
 /** Finds out whether this visitor is already logged in. */
 export async function watchStudent() {
-  if (watching || !canLogIn) return
+  if (!canLogIn) return update({ known: true })
+  if (watching) return
   watching = true
   try {
     const { watch } = await import('./firebase-auth')
-    watch((student) => update({ student }))
+    watch((student) => update({ student, known: true }))
   } catch {
     watching = false // Offline, for example. The next page tries again.
   }
@@ -62,4 +68,18 @@ export async function watchStudent() {
 export async function logOut() {
   const auth = await import('./firebase-auth')
   await auth.logOut()
+}
+
+/**
+ * Sends `body` to one of the site's own /api addresses, with proof of who is logged in.
+ * `fresh` asks Firebase again first: see idToken in firebase-auth.ts.
+ */
+export async function askServer<T>(path: string, body: object, fresh = false): Promise<T> {
+  const token = canLogIn && state.student ? await (await import('./firebase-auth')).idToken(fresh) : null
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  })
+  return response.json()
 }

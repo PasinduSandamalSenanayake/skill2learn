@@ -1,5 +1,5 @@
 import 'server-only'
-import { cert, getApps, initializeApp } from 'firebase-admin/app'
+import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
 import { initializeFirestore, type Firestore } from 'firebase-admin/firestore'
 
 // This key can read and change everything in the database, so it must only ever be used on
@@ -14,11 +14,16 @@ export class NotConnectedError extends Error {
   }
 }
 
-export function database(): Firestore {
+/** The same key also checks students' logins: see lib/access.ts. */
+export function firebaseApp(): App {
   if (!KEY) throw new NotConnectedError()
-  const app =
+  return (
     getApps()[0] ??
     initializeApp({ credential: cert(JSON.parse(Buffer.from(KEY, 'base64').toString('utf8'))) })
+  )
+}
+
+export function database(): Firestore {
   // REST starts much faster than the default connection on hosts such as Vercel.
-  return initializeFirestore(app, { preferRest: true })
+  return initializeFirestore(firebaseApp(), { preferRest: true })
 }

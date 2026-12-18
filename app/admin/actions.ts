@@ -4,7 +4,16 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { endSession, requireAdmin, startSession } from '@/lib/admin-auth'
-import { DURATION_PATTERN, LEVELS, type Course, type FormState, type Section } from '@/lib/courses'
+import {
+  DURATION_PATTERN,
+  LEVELS,
+  VIDEO_ID_PATTERN,
+  type Course,
+  type FormState,
+  type Lecture,
+  type Section,
+} from '@/lib/courses'
+import { enroll, removeCourseEnrollments, removeEnrollment } from '@/lib/enrollments'
 import { NotConnectedError } from '@/lib/firestore'
 import { MAX_IMAGE_BYTES } from '@/lib/shrink-image'
 import { deleteImage, imageExtension, readStore, saveImage, updateStore } from '@/lib/store'
@@ -69,13 +78,19 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
   const sections: Section[] = []
   for (const [index, item] of raw.slice(0, 100).entries()) {
     const title = clean(item?.title, 150)
-    const lectures = (Array.isArray(item?.lectures) ? item.lectures : [])
+    const lectures: Lecture[] = (Array.isArray(item?.lectures) ? item.lectures : [])
       .slice(0, 200)
-      .map((lecture: Record<string, unknown> | null) => ({
-        title: clean(lecture?.title, 150),
-        duration: clean(lecture?.duration, 10),
-      }))
-      .filter((lecture: Section['lectures'][number]) => lecture.title || lecture.duration)
+      .map((lecture: Record<string, unknown> | null) => {
+        const videoId = clean(lecture?.videoId, 60)
+        // Firestore can't store a missing value, so empty ones are left out.
+        return {
+          title: clean(lecture?.title, 150),
+          duration: clean(lecture?.duration, 10),
+          ...(videoId && { videoId }),
+          ...(lecture?.preview === true && { preview: true }),
+        }
+      })
+      .filter((lecture: Lecture) => lecture.title || lecture.duration || lecture.videoId)
 
     if (!title && lectures.length === 0) continue
     if (!title) return { sections, error: `Section ${index + 1} needs a title.` }
@@ -85,6 +100,9 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
       }
       if (lecture.duration && !DURATION_PATTERN.test(lecture.duration)) {
         return { sections, error: `Write the length of "${lecture.title}" like 05:20.` }
+      }
+      if (lecture.videoId && !VIDEO_ID_PATTERN.test(lecture.videoId)) {
+        return { sections, error: `The video of "${lecture.title}" isn’t a Bunny video ID.` }
       }
     }
     sections.push({ title, lectures })
@@ -225,13 +243,62 @@ export async function deleteCourse(_previous: FormState, formData: FormData): Pr
       const index = store.courses.findIndex((course) => course.id === id)
       return index === -1 ? null : store.courses.splice(index, 1)[0]
     })
-    if (removed) await Promise.all([removed.image, removed.avatar].map(deleteImage))
+    if (removed) {
+      await Promise.all([removed.image, removed.avatar].map(deleteImage))
+      // The course is gone already, so leftover students are not worth failing for.
+      await removeCourseEnrollments(removed.id).catch((error) => console.error(error))
+    }
     return undefined
   })
   if (failure) return failure
 
   revalidatePath('/', 'layout')
   redirect('/admin?notice=deleted')
+}
+
+// ------------------------------------------------------------- Students
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Lets a student open a course, usually after they have paid. */
+export async function grantAccess(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+  const email = text(formData, 'email', 200).toLowerCase()
+  const courseId = text(formData, 'courseId', 50)
+
+  if (!EMAIL_PATTERN.test(email)) {
+    const message = 'Enter the email address the student logs in with.'
+    return { message, errors: { email: message } }
+  }
+
+  return attempt(async () => {
+    const course = (await readStore()).courses.find((item) => item.id === courseId)
+    if (!course) {
+      const message = 'Choose a course.'
+      return { message, errors: { courseId: message } }
+    }
+    const added = await enroll(course.id, email, '', 'admin')
+    revalidatePath('/admin/students')
+    return {
+      done: true,
+      message: added
+        ? `${email} can now open “${course.title}”.`
+        : `${email} could already open “${course.title}”.`,
+    }
+  })
+}
+
+export async function removeAccess(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin()
+  const id = text(formData, 'id', 400)
+
+  const failure = await attempt(async () => {
+    await removeEnrollment(id)
+    return undefined
+  })
+  if (failure) return failure
+
+  revalidatePath('/admin/students')
 }
 
 // ----------------------------------------------------------- Categories

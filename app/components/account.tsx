@@ -1,8 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import { initials } from '@/lib/courses'
-import { logOut, showAuth, useStudent } from '@/lib/student'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { formatPrice, initials } from '@/lib/courses'
+import { buyMessage, whatsappLink } from '@/lib/site'
+import { askServer, logOut, showAuth, useStudent } from '@/lib/student'
 import Icon from './icons'
 import Menu from './menu'
 
@@ -79,27 +82,102 @@ export function AccountMenuItems({ className }: { className: string }) {
   )
 }
 
-/** Asks visitors to sign up first. Enrolling itself comes with the lesson pages. */
-export function EnrollButton({ className }: { className: string }) {
+/**
+ * The main button on a course page. A free course opens with one click. A paid one is
+ * bought on WhatsApp, and then the admin opens it for the student's email.
+ */
+export function EnrollButton({
+  slug,
+  title,
+  price,
+  className,
+}: {
+  slug: string
+  title: string
+  price: number
+  className: string
+}) {
   const { student } = useStudent()
-  const [asked, setAsked] = useState(false)
+  const router = useRouter()
+  const email = student?.email
+  const [answer, setAnswer] = useState<{ email: string; enrolled: boolean } | null>(null)
+  // A free course opens by itself once someone who clicked while logged out has logged in.
+  const [waiting, setWaiting] = useState(false)
+  const classroom = `/courses/${slug}/learn`
+  const enrolled = email !== undefined && answer?.email === email && answer.enrolled
 
-  return (
-    <>
+  useEffect(() => {
+    if (!email) return
+    let current = true
+    askServer<{ enrolled: boolean }>('/api/enrolled', { slug })
+      .then(({ enrolled }) => {
+        if (current) setAnswer({ email, enrolled })
+      })
+      .catch(() => {}) // The button works without knowing.
+    return () => {
+      current = false
+    }
+  }, [email, slug])
+
+  useEffect(() => {
+    if (waiting && email && price === 0) router.push(classroom)
+  }, [waiting, email, price, router, classroom])
+
+  function signUpFirst() {
+    setWaiting(true)
+    showAuth('signup')
+  }
+
+  if (enrolled) {
+    return (
+      <Link href={classroom} className={className}>
+        Go to course
+      </Link>
+    )
+  }
+
+  if (price === 0) {
+    return (
       <button
         type="button"
-        onClick={() => (student ? setAsked(true) : showAuth('signup'))}
+        onClick={() => (email ? router.push(classroom) : signUpFirst())}
         className={`cursor-pointer ${className}`}
       >
         Enroll Now
       </button>
-      <div role="status">
-        {asked && student && (
-          <p className="mt-3 rounded-lg bg-emerald-100 px-3.5 py-2.5 text-sm text-emerald-900">
-            You’re logged in. Enrolment isn’t open yet, so please check back soon.
-          </p>
-        )}
-      </div>
+    )
+  }
+
+  if (!email) {
+    return (
+      <>
+        <button type="button" onClick={signUpFirst} className={`cursor-pointer ${className}`}>
+          Buy Now
+        </button>
+        <p className="mt-3 text-sm text-slate-600">
+          Join or log in first. You’ll pay by bank transfer, and we’ll open the course for your
+          account.
+        </p>
+      </>
+    )
+  }
+
+  const link = whatsappLink(buyMessage(title, formatPrice(price), email))
+  return (
+    <>
+      {link ? (
+        <a href={link} target="_blank" rel="noopener noreferrer" className={className}>
+          Buy on WhatsApp
+        </a>
+      ) : (
+        <p className="mt-5 rounded-lg bg-slate-100 py-3.5 text-center font-bold text-slate-600">
+          Buying opens soon
+        </p>
+      )}
+      <p className="mt-3 text-sm text-slate-600 [overflow-wrap:anywhere]">
+        Message us to pay by bank transfer. Once it’s paid, we’ll open the course for{' '}
+        <span className="font-semibold text-slate-900">{email}</span>.
+      </p>
     </>
   )
 }

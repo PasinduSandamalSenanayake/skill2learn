@@ -3,10 +3,11 @@
 
 import { FirebaseError, initializeApp } from 'firebase/app'
 import {
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
-  onAuthStateChanged,
+  onIdTokenChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -25,6 +26,10 @@ const app = initializeApp({
 })
 const auth = getAuth(app)
 
+// Tests on this computer can use Firebase's emulator instead of real accounts.
+const emulator = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR
+if (emulator) connectAuthEmulator(auth, `http://${emulator}`, { disableWarnings: true })
+
 export type Student = {
   name: string
   email: string
@@ -37,9 +42,23 @@ function toStudent(user: User): Student {
   return { name: user.displayName || email.split('@')[0], email, confirmed: user.emailVerified }
 }
 
-/** Calls back now, and again whenever the student logs in or out. */
+/** Calls back now, and again whenever the student logs in or out or confirms their email. */
 export function watch(callback: (student: Student | null) => void) {
-  onAuthStateChanged(auth, (user) => callback(user && toStudent(user)))
+  onIdTokenChanged(auth, (user) => callback(user && toStudent(user)))
+}
+
+/**
+ * Proves to the site's server who is logged in. `fresh` asks Firebase again first, for
+ * example after the student has opened the link in the confirmation email.
+ */
+export async function idToken(fresh = false) {
+  const user = auth.currentUser
+  if (!user) return null
+  const token = await user.getIdToken(fresh)
+  // Only now, with the new token ready, tell the page that the email is confirmed. The
+  // page then asks the server again, and that must not happen with the old token.
+  if (fresh) await user.reload()
+  return token
 }
 
 export async function signUp(name: string, email: string, password: string) {

@@ -3,15 +3,21 @@
 import { useActionState, useState } from 'react'
 import type { FormState } from '@/lib/courses'
 
-/** Asks for a second click before deleting. */
+/** Asks for a second click before deleting. The words can be changed, for example to "Remove". */
 export default function DeleteButton({
   action,
   id,
   name,
+  label = 'Delete',
+  confirmLabel = 'Delete forever',
+  busyLabel = 'Deleting…',
 }: {
   action: (previous: FormState, formData: FormData) => Promise<FormState>
   id: string
   name: string
+  label?: string
+  confirmLabel?: string
+  busyLabel?: string
 }) {
   const [asking, setAsking] = useState(false)
   const [state, formAction, pending] = useActionState(async (previous: FormState, data: FormData) => {
@@ -31,10 +37,10 @@ export default function DeleteButton({
         <button
           type="button"
           onClick={() => setAsking(true)}
-          aria-label={`Delete ${name}`}
+          aria-label={`${label} ${name}`}
           className="cursor-pointer text-sm font-semibold text-red-700 hover:underline"
         >
-          Delete
+          {label}
         </button>
       </span>
     )
@@ -49,7 +55,7 @@ export default function DeleteButton({
         disabled={pending}
         className="cursor-pointer rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
       >
-        {pending ? 'Deleting…' : 'Delete forever'}
+        {pending ? busyLabel : confirmLabel}
       </button>
       <button
         type="button"
