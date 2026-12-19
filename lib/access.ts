@@ -1,9 +1,10 @@
 import 'server-only'
 import { getAuth } from 'firebase-admin/auth'
-import { findLecture } from './courses'
+import { findLecture, type Lecture } from './courses'
 import { enroll, isEnrolled } from './enrollments'
 import { firebaseApp, isConnected } from './firestore'
 import { playerUrl } from './bunny'
+import { markVideo, watchedVideos } from './progress'
 import { getPublishedCourse } from './store'
 
 // Decides who may watch which lesson. The browser proves who is logged in by sending the
@@ -57,4 +58,41 @@ export async function openLesson(slug: string, lesson: number, request: Request)
   if (!student.confirmed) return { reason: 'confirm' }
   if (!(await isEnrolled(course.id, student.email))) return { reason: 'buy' }
   return { url: playerUrl(lecture.videoId) }
+}
+
+/** Lesson numbers: the lessons the student may tick, and the ones they have ticked. */
+export type LessonProgress = { open: number[]; watched: number[] }
+
+export async function lessonProgress(slug: string, student: Student | null): Promise<LessonProgress> {
+  const course = await getPublishedCourse(slug)
+  if (!course || course.comingSoon || !student) return { open: [], watched: [] }
+
+  const lectures = course.sections.flatMap((section) => section.lectures)
+  const bought = course.price === 0 || (student.confirmed && (await isEnrolled(course.id, student.email)))
+  const videos = new Set(await watchedVideos(course.id, student.email))
+  return {
+    open: lessonsWhere(lectures, (lecture) => bought || Boolean(lecture.preview)),
+    watched: lessonsWhere(lectures, (lecture) => videos.has(lecture.videoId!)),
+  }
+}
+
+/**
+ * Ticks a lesson as watched, or takes the tick off. Only for lessons the student may watch.
+ * Returns false when it wasn't saved.
+ */
+export async function markLesson(slug: string, lesson: number, watched: boolean, student: Student | null) {
+  const course = await getPublishedCourse(slug)
+  const lecture = course && !course.comingSoon ? findLecture(course.sections, lesson) : undefined
+  if (!course || !lecture?.videoId || !student) return false
+
+  const mayWatch =
+    lecture.preview || course.price === 0 || (student.confirmed && (await isEnrolled(course.id, student.email)))
+  if (!mayWatch) return false
+  await markVideo(course.id, student.email, lecture.videoId, watched)
+  return true
+}
+
+/** The numbers of the lessons that have a video and pass the test. */
+function lessonsWhere(lectures: Lecture[], test: (lecture: Lecture) => boolean) {
+  return lectures.flatMap((lecture, index) => (lecture.videoId && test(lecture) ? [index + 1] : []))
 }

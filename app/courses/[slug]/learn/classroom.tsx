@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Icon from '@/app/components/icons'
 import { formatPrice, lectureSummary, type PublicSection } from '@/lib/courses'
 import { buyMessage, whatsappLink } from '@/lib/site'
@@ -10,6 +10,8 @@ import { askServer, showAuth, useStudent } from '@/lib/student'
 
 /** What /api/lesson answers: the video's address, or why it can't be shown. */
 type Answer = { url: string } | { reason: 'login' | 'confirm' | 'buy' | 'missing' | 'offline' }
+/** What /api/progress answers: lessons the student may tick, and has ticked. null when it failed. */
+type Progress = { open: number[]; watched: number[] } | { open: null; watched: null }
 
 const solidButton =
   'inline-block cursor-pointer rounded-lg bg-emerald-500 px-5 py-3 font-bold text-white transition-colors hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-default disabled:opacity-60'
@@ -37,6 +39,7 @@ export default function Classroom({ slug, title, price, sections }: Course) {
   const player = useRef<HTMLDivElement>(null)
   // Asks again when the lesson or the student changes, or after "Try again".
   const key = [lesson, student?.email, student?.confirmed, tries].join('|')
+  const email = student?.email
 
   useEffect(() => {
     if (!known || !hasVideo) return
@@ -57,6 +60,69 @@ export default function Classroom({ slug, title, price, sections }: Course) {
     : answer?.key === key
       ? answer.value
       : null
+  const videoUrl = shown && 'url' in shown ? shown.url : null
+
+  // The lessons the student may tick, and has ticked. null when no one is logged in, or
+  // while loading.
+  const [progress, setProgress] = useState<{ email: string; open: number[]; watched: number[] } | null>(null)
+  const mine = email && progress?.email === email ? progress : null
+  const watched = mine && new Set(mine.watched)
+  const tickable = mine && new Set(mine.open)
+  const videoLessons = lectures.filter((item) => item.hasVideo).length
+  // Only the answer to the newest change may update the ticks.
+  const changes = useRef(0)
+
+  useEffect(() => {
+    if (!email) return
+    let current = true
+    askServer<Progress>('/api/progress', { slug })
+      .then(({ open, watched }) => {
+        if (current && open) setProgress({ email, open, watched })
+      })
+      .catch(() => {}) // No ticks this time. The video still plays.
+    return () => {
+      current = false
+    }
+  }, [email, slug])
+
+  /** Ticks a lesson as watched, or takes the tick off. */
+  function mark(number: number, value: boolean) {
+    if (!email || !watched || !tickable?.has(number)) return
+    const change = ++changes.current
+    const show = (list: number[]) =>
+      setProgress((now) => (now?.email === email && change === changes.current ? { ...now, watched: list } : now))
+
+    const before = [...watched]
+    show(value ? [...before, number] : before.filter((item) => item !== number))
+    askServer<Progress>('/api/progress', { slug, lesson: number, watched: value })
+      .catch((): Progress => ({ open: null, watched: null }))
+      .then((answer) => show(answer.watched ?? before)) // Puts the tick back if it wasn't saved.
+  }
+
+  // Ticks the lesson by itself once 90% of the video has played.
+  const onFinished = useEffectEvent(() => {
+    if (tickable?.has(lesson) && !watched?.has(lesson)) mark(lesson, true)
+  })
+  const frame = useRef<HTMLIFrameElement>(null)
+
+  useEffect(() => {
+    if (!videoUrl || !email) return
+    let finished = false
+    function onMessage(event: MessageEvent) {
+      const video = frame.current?.contentWindow
+      if (!video || event.source !== video || finished) return
+      const message = playerMessage(event.data)
+      if (message?.event === 'ready') followPlayer(video)
+      const { seconds = 0, duration = 0 } = message?.value ?? {}
+      const nearEnd = message?.event === 'timeupdate' && duration > 0 && seconds >= duration * 0.9
+      if (message?.event === 'ended' || nearEnd) {
+        finished = true
+        onFinished()
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [videoUrl, email])
 
   const previous = lectures.slice(0, lesson - 1).findLastIndex((item) => item.hasVideo) + 1
   const next = lectures.findIndex((item, index) => index >= lesson && item.hasVideo) + 1
@@ -85,8 +151,11 @@ export default function Classroom({ slug, title, price, sections }: Course) {
         >
           {shown && 'url' in shown ? (
             <iframe
+              ref={frame}
               key={shown.url}
               src={shown.url}
+              // In case the player was ready before this page started listening.
+              onLoad={(event) => event.currentTarget.contentWindow && followPlayer(event.currentTarget.contentWindow)}
               title={lecture?.title}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
@@ -114,6 +183,11 @@ export default function Classroom({ slug, title, price, sections }: Course) {
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-500">
               {lectures.length > 0 ? `Lesson ${lesson} of ${lectures.length}` : 'No lessons yet'}
+              {watched?.has(lesson) && (
+                <span className="ml-2 inline-flex items-center gap-1 text-emerald-700">
+                  <Icon name="check" className="h-4 w-4" /> Watched
+                </span>
+              )}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
               {lecture?.title ?? 'The lessons are on their way'}
@@ -132,7 +206,11 @@ export default function Classroom({ slug, title, price, sections }: Course) {
 
       <aside className="lg:sticky lg:top-6 lg:self-start">
         <nav aria-label="Lessons" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <h2 className="border-b border-slate-200 px-4 py-3 font-bold text-slate-900">Course content</h2>
+          <div className="border-b border-slate-200 px-4 py-3">
+            <h2 className="font-bold text-slate-900">Course content</h2>
+            {/* Only once the whole course is theirs, so it doesn't count lessons they can't watch. */}
+            {watched && tickable?.size === videoLessons && <WatchedCount watched={watched.size} total={videoLessons} />}
+          </div>
           <div className="lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
             {sections.map((section, i) => (
               <div key={i} className="border-b border-slate-200 last:border-b-0">
@@ -145,20 +223,34 @@ export default function Classroom({ slug, title, price, sections }: Course) {
                     const number = firstLesson[i] + j
                     const current = number === lesson
                     return (
-                      <li key={j}>
+                      <li
+                        key={j}
+                        className={`flex items-start transition-colors ${
+                          current ? 'bg-emerald-50 text-emerald-900' : item.hasVideo ? 'text-slate-700 hover:bg-slate-50' : ''
+                        }`}
+                      >
+                        {watched && tickable?.has(number) && (
+                          <Tick
+                            checked={watched.has(number)}
+                            label={`Watched lesson ${number}: ${item.title}`}
+                            onChange={(value) => mark(number, value)}
+                          />
+                        )}
                         {item.hasVideo ? (
                           <button
                             type="button"
                             aria-current={current ? 'true' : undefined}
                             onClick={() => open(number)}
-                            className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
-                              current ? 'bg-emerald-50 text-emerald-900' : 'text-slate-700 hover:bg-slate-50'
+                            className={`flex flex-1 cursor-pointer items-start gap-3 py-3 pr-4 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
+                              tickable?.has(number) ? 'pl-2' : 'pl-4'
                             }`}
                           >
-                            <Icon
-                              name="play"
-                              className={`mt-0.5 h-4 w-4 ${current ? 'text-emerald-600' : 'text-slate-400'}`}
-                            />
+                            {!tickable?.has(number) && (
+                              <Icon
+                                name="play"
+                                className={`mt-0.5 h-4 w-4 ${current ? 'text-emerald-600' : 'text-slate-400'}`}
+                              />
+                            )}
                             <span className="flex-1">
                               <span className={current ? 'font-bold' : undefined}>
                                 {number}. {item.title}
@@ -172,7 +264,7 @@ export default function Classroom({ slug, title, price, sections }: Course) {
                             <span className="tabular-nums text-slate-500">{item.duration}</span>
                           </button>
                         ) : (
-                          <div className="flex items-start gap-3 px-4 py-3 text-sm text-slate-500">
+                          <div className="flex flex-1 items-start gap-3 px-4 py-3 text-sm text-slate-500">
                             <Icon name="clock" className="mt-0.5 h-4 w-4 text-slate-400" />
                             <span className="flex-1">
                               {number}. {item.title}
@@ -191,6 +283,61 @@ export default function Classroom({ slug, title, price, sections }: Course) {
       </aside>
     </div>
   )
+}
+
+/** "1 of 2 lessons watched", with a bar. */
+function WatchedCount({ watched, total }: { watched: number; total: number }) {
+  if (total === 0) return null
+  const share = Math.min(100, Math.round((watched / total) * 100))
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-slate-600">
+        {watched} of {total} {total === 1 ? 'lesson' : 'lessons'} watched
+      </p>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${share}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/** The round box beside a lesson: a green tick once it's watched. Clicking it changes it. */
+function Tick({ checked, label, onChange }: { checked: boolean; label: string; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex shrink-0 cursor-pointer py-3 pl-4 pr-1" title={checked ? 'Watched' : 'Mark as watched'}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        aria-label={label}
+        className="peer sr-only"
+      />
+      <span className="mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-slate-300 bg-white text-transparent transition-colors peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-600 hover:border-emerald-500">
+        <Icon name="check" className="h-3 w-3" />
+      </span>
+    </label>
+  )
+}
+
+/**
+ * Asks Bunny's player to say how far the video has played. It speaks the player.js
+ * protocol through postMessage: https://bunny.net/docs/playback-control-api
+ */
+function followPlayer(video: Window) {
+  for (const value of ['timeupdate', 'ended']) {
+    const message = { context: 'player.js', version: '0.0.11', method: 'addEventListener', value, listener: value }
+    video.postMessage(JSON.stringify(message), '*')
+  }
+}
+
+/** A message from Bunny's player, or null for anything else. */
+function playerMessage(data: unknown): { event?: string; value?: { seconds?: number; duration?: number } } | null {
+  try {
+    const message = typeof data === 'string' ? JSON.parse(data) : data
+    return message?.context === 'player.js' ? message : null
+  } catch {
+    return null
+  }
 }
 
 /** What the player shows instead of a video: loading, or what to do to watch. */
