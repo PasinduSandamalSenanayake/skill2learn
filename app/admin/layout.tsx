@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Admin | Learn4Skill Academy',
+  // Shows as "Admin | Learn4Skill Academy" through the title template in app/layout.tsx.
+  title: 'Admin',
   // Keeps the admin pages out of search results.
   robots: { index: false, follow: false },
 }

@@ -3,8 +3,14 @@ import Link from 'next/link'
 import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon from '@/app/components/icons'
+import { pageMetadata } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Tools | Learn4Skill Academy' }
+export const metadata: Metadata = pageMetadata({
+  title: 'Free Career Tools',
+  description:
+    'Free online tools from Learn4Skill Academy: make an ATS friendly CV and learn new words from subtitle files. No account needed.',
+  path: '/tools',
+})
 
 /** A CV page with a tick, drawn in the site's colours. */
 const cvArtwork = (

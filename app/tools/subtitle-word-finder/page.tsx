@@ -3,13 +3,15 @@ import Link from 'next/link'
 import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon from '@/app/components/icons'
+import { pageMetadata } from '@/lib/seo'
 import WordFinder from './WordFinder'
 
-export const metadata: Metadata = {
-  title: 'Subtitle Word Finder | Learn4Skill Academy',
+export const metadata: Metadata = pageMetadata({
+  title: 'Subtitle Word Finder',
   description:
     'Find and learn the different words in a subtitle file. Free, no account, and your files stay in your browser.',
-}
+  path: '/tools/subtitle-word-finder',
+})
 
 export default function SubtitleWordFinderPage() {
   return (

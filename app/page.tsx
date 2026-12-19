@@ -1,5 +1,7 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
+import { JsonLd, pageMetadata, SITE_DESCRIPTION, siteData } from '@/lib/seo'
 
 import Header from './components/header'
 
@@ -11,9 +13,12 @@ import LearnMeSection from './components/learnme'
 
 import Footer from './components/footer'
 
+export const metadata: Metadata = pageMetadata({ description: SITE_DESCRIPTION, path: '/' })
+
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-emerald-50/90 text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
+      <JsonLd data={siteData()} />
 
       {/* 1. NAVBAR */}
       <Header />
