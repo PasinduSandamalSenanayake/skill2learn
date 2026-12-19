@@ -94,6 +94,8 @@ In the admin panel, choose each lecture's video when you edit a course. Who can 
 
 The site signs every video link, and a link stops working after six hours.
 
+Logged-in students see a tick beside each lesson they have watched. A lesson is ticked by itself once 90% of its video has played, and students can click the tick to add or remove it. The ticks are saved in Firestore's `progress` collection, which lists each student's watched videos by their Bunny video ID, so the ticks stay right when lessons are reordered.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

@@ -15,6 +15,7 @@ import {
 } from '@/lib/courses'
 import { enroll, removeCourseEnrollments, removeEnrollment } from '@/lib/enrollments'
 import { NotConnectedError } from '@/lib/firestore'
+import { removeCourseProgress } from '@/lib/progress'
 import { MAX_IMAGE_BYTES } from '@/lib/shrink-image'
 import { deleteImage, imageExtension, readStore, saveImage, updateStore } from '@/lib/store'
 
@@ -245,8 +246,12 @@ export async function deleteCourse(_previous: FormState, formData: FormData): Pr
     })
     if (removed) {
       await Promise.all([removed.image, removed.avatar].map(deleteImage))
-      // The course is gone already, so leftover students are not worth failing for.
-      await removeCourseEnrollments(removed.id).catch((error) => console.error(error))
+      // The course is gone already, so leftover students and progress are not worth failing for.
+      await Promise.all(
+        [removeCourseEnrollments, removeCourseProgress].map((remove) =>
+          remove(removed.id).catch((error) => console.error(error))
+        )
+      )
     }
     return undefined
   })
