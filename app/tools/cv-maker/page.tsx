@@ -3,13 +3,15 @@ import Link from 'next/link'
 import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon from '@/app/components/icons'
+import { pageMetadata } from '@/lib/seo'
 import CvBuilder from './CvBuilder'
 
-export const metadata: Metadata = {
-  title: 'ATS Friendly CV Maker | Learn4Skill Academy',
+export const metadata: Metadata = pageMetadata({
+  title: 'ATS Friendly CV Maker',
   description:
     'Make a clean, ATS friendly CV and download it as a PDF. Free, no account, and your details stay in your browser.',
-}
+  path: '/tools/cv-maker',
+})
 
 export default function CvMakerPage() {
   return (

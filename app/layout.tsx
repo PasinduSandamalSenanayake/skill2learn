@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,9 +14,17 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// The defaults for every page. Public pages also set their own with pageMetadata() from lib/seo.
 export const metadata: Metadata = {
-  title: "Learn4Skill Academy",
-  description: "Online courses and free tools to help you learn and find work.",
+  // Lets pages give short addresses such as /courses; they become full links on this domain.
+  metadataBase: new URL(SITE_URL),
+  // A page titled "Courses" shows as "Courses | Learn4Skill Academy".
+  title: { default: HOME_TITLE, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", title: HOME_TITLE, description: SITE_DESCRIPTION },
+  // A big picture when a link is shared on X. It uses the same title, text and picture as other sites.
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

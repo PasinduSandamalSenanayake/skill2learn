@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import { publicSections } from '@/lib/courses'
+import { pageMetadata, shortDescription } from '@/lib/seo'
 import { getPublishedCourse } from '@/lib/store'
 import Classroom from './classroom'
 
@@ -17,10 +18,20 @@ type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const course = await getPublishedCourse((await params).slug)
+  // The course page is the one search engines should show.
+  const hidden: Metadata = { robots: { index: false } }
+  if (!course) return hidden
   return {
-    title: course ? `${course.title} | Learn4Skill Academy` : undefined,
-    // The course page is the one search engines should show.
-    robots: { index: false },
+    // A shared lesson link (a free preview on WhatsApp, say) shows the course's picture.
+    ...pageMetadata({
+      title: course.title,
+      description: shortDescription(course.description),
+      path: `/courses/${course.slug}`,
+      image: course.image || undefined,
+    }),
+    // No main address, which would clash with being hidden from search results.
+    alternates: null,
+    ...hidden,
   }
 }
 

@@ -2,6 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+The site needs Node.js 24. `package.json` sets this under `engines`, and Vercel follows it. Older versions can't load the package Firebase uses to check student logins, which breaks the lesson videos.
+
 First, run the development server:
 
 ```bash

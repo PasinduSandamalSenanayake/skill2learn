@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -8,7 +9,10 @@ import Header from '@/app/components/header'
 import Icon, { Star } from '@/app/components/icons'
 import InstructorPhoto from '@/app/components/instructor-photo'
 import { formatLength, formatPrice, lectureTotals, plural, publicSections } from '@/lib/courses'
+import { courseData, JsonLd, pageMetadata, shortDescription } from '@/lib/seo'
 import { getPublishedCourse } from '@/lib/store'
+
+type Props = { params: Promise<{ slug: string }> }
 
 // Builds each course page on its first visit and keeps it until something is saved in the
 // admin panel, so visits don't each read the database.
@@ -16,11 +20,20 @@ export function generateStaticParams() {
   return []
 }
 
-export default async function CourseDetailsPage({ 
-  params 
-}: { 
-  params: Promise<{ slug: string }> 
-}) {
+/** The course's own title, description and link preview picture. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const course = await getPublishedCourse(slug)
+  if (!course) return {}
+  return pageMetadata({
+    title: course.title,
+    description: shortDescription(course.description),
+    path: `/courses/${course.slug}`,
+    image: course.image || undefined,
+  })
+}
+
+export default async function CourseDetailsPage({ params }: Props) {
   const { slug } = await params;
   const course = await getPublishedCourse(slug)
   if (!course) notFound()
@@ -38,6 +51,9 @@ export default async function CourseDetailsPage({
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
+      {courseData(course).map((data) => (
+        <JsonLd key={data['@type']} data={data} />
+      ))}
       <Header />
 
       {/* Clips the dark band, which is wider than the page, without breaking the sticky card */}

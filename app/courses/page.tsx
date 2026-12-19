@@ -6,9 +6,16 @@ import Header from '@/app/components/header'
 import Icon from '@/app/components/icons'
 import Menu from '@/app/components/menu'
 import { LEVELS, plural } from '@/lib/courses'
+import { courseListData, JsonLd, pageMetadata } from '@/lib/seo'
 import { getPublishedCourses, readStore } from '@/lib/store'
 
-export const metadata: Metadata = { title: 'Courses | Learn4Skill Academy' }
+// Searches and filters (/courses?q=python) all point search engines to /courses itself.
+export const metadata: Metadata = pageMetadata({
+  title: 'Online Courses',
+  description:
+    'Browse Learn4Skill Academy’s online video courses. Filter by category, level and price, and start with free courses and free preview lessons.',
+  path: '/courses',
+})
 
 const PRICES = [
   { id: 'free', name: 'Free' },
@@ -71,6 +78,8 @@ export default async function CoursesPage({
 
   return (
     <div className="flex min-h-screen flex-col bg-emerald-50/90 text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
+      {/* Every published course, whatever the filters show */}
+      <JsonLd data={courseListData(published)} />
       <Header query={query} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
