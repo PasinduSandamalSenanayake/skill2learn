@@ -2,7 +2,9 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-The site needs Node.js 24. `package.json` sets this under `engines`, and Vercel follows it. Older versions can't load the package Firebase uses to check student logins, which breaks the lesson videos.
+The site needs Node.js 24. `package.json` sets this under `engines`, and Vercel follows it.
+
+`package.json` also keeps `jwks-rsa`, a package Firebase uses to check student logins, on version 3 (under `overrides`). Version 4 needs `jose` 6, which Vercel's servers can't load, so the lesson videos stop working there. Keep this override until a newer `firebase-admin` no longer needs it.
 
 First, run the development server:
 
