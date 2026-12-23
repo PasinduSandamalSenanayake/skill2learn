@@ -43,9 +43,11 @@ export default async function CourseDetailsPage({ params }: Props) {
   // Only the public parts go to the browser: never which video a lecture plays.
   const sections = publicSections(course.sections)
   const firstPreview = sections.flatMap((section) => section.lectures).findIndex((lecture) => lecture.preview) + 1
+  const tests = sections.filter((section) => section.questions > 0).length
   const includes = [
     count > 0 && { icon: 'play' as const, label: plural(count, 'lecture') },
     seconds > 0 && { icon: 'clock' as const, label: `${formatLength(seconds)} in total` },
+    tests > 0 && { icon: 'test' as const, label: plural(tests, 'section test') },
     { icon: 'level' as const, label: course.level },
     { icon: 'globe' as const, label: course.language },
   ].filter((item) => item !== false)

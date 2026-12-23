@@ -76,6 +76,13 @@ export default function CourseContent({ sections, slug }: { sections: PublicSect
                   <span className="tabular-nums text-slate-500">{lecture.duration}</span>
                 </li>
               ))}
+              {section.questions > 0 && (
+                <li className="flex items-start gap-4 px-4 py-2.5 text-sm text-slate-600 sm:px-5">
+                  <Icon name="test" className="h-5 w-5 text-emerald-500" />
+                  <span className="flex-1">Section test</span>
+                  <span className="text-slate-500">{plural(section.questions, 'question')}</span>
+                </li>
+              )}
             </ul>
           </div>
         ))}

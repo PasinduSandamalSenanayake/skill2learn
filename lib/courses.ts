@@ -10,11 +10,20 @@ export type Lecture = {
   /** Anyone can watch it, even without an account. */
   preview?: boolean
 }
-export type Section = { title: string; lectures: Lecture[] }
+/** A multiple choice question. `correct` is the right answer's position, from 0. */
+export type Question = { question: string; answers: string[]; correct: number }
+/** The ID keeps students' results with the test when sections are moved or renamed. */
+export type SectionTest = { id: string; questions: Question[] }
+export type Section = { title: string; lectures: Lecture[]; test?: SectionTest }
 
 /** What public pages may know about a lecture: never which video it plays. */
 export type PublicLecture = { title: string; duration: string; preview: boolean; hasVideo: boolean }
-export type PublicSection = { title: string; lectures: PublicLecture[] }
+export type PublicSection = {
+  title: string
+  lectures: PublicLecture[]
+  /** How many questions the section's test has. 0 when there is no test. */
+  questions: number
+}
 export type Category = { id: string; name: string }
 
 export type Course = {
@@ -58,9 +67,21 @@ export const DURATION_PATTERN = /^\d{1,3}:[0-5]\d$/
 /** The shape of a Bunny Stream video ID. */
 export const VIDEO_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** Every question has this many answers. */
+export const ANSWER_COUNT = 4
+
+/** How much of a section's test must be right to pass it. */
+export const PASS_PERCENT = 60
+
+/** How many right answers pass a test with this many questions. */
+export function neededToPass(questions: number) {
+  return Math.ceil((questions * PASS_PERCENT) / 100)
+}
+
 export function publicSections(sections: Section[]): PublicSection[] {
-  return sections.map(({ title, lectures }) => ({
+  return sections.map(({ title, lectures, test }) => ({
     title,
+    questions: test?.questions.length ?? 0,
     lectures: lectures.map((lecture) => ({
       title: lecture.title,
       duration: lecture.duration,

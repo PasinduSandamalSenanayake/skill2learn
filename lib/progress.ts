@@ -3,8 +3,12 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { database } from './firestore'
 
 // Firestore's "progress" collection has one document for each student in each course,
-// listing the videos they have watched. It lists Bunny video IDs rather than lesson
-// numbers, so the ticks stay on the right lessons when the admin reorders them.
+// listing the videos they have watched and the section tests they have passed. It lists
+// Bunny video IDs and test IDs rather than lesson and section numbers, so the ticks stay in
+// the right places when the admin reorders them.
+
+/** The student's best result in a test they passed. */
+export type PassedTest = { correct: number; total: number }
 
 const progress = () => database().collection('progress')
 
@@ -13,9 +17,31 @@ function documentFor(courseId: string, email: string) {
   return progress().doc(`${courseId}_${encodeURIComponent(email.toLowerCase())}`)
 }
 
-export async function watchedVideos(courseId: string, email: string): Promise<string[]> {
-  const watched = (await documentFor(courseId, email).get()).get('watched')
-  return Array.isArray(watched) ? watched : []
+/** The watched videos' IDs, and the passed tests by their ID. */
+export async function savedProgress(
+  courseId: string,
+  email: string
+): Promise<{ videos: string[]; tests: Record<string, PassedTest> }> {
+  const { watched, tests } = (await documentFor(courseId, email).get()).data() ?? {}
+  return { videos: Array.isArray(watched) ? watched : [], tests: tests ?? {} }
+}
+
+export async function savePassedTest(
+  courseId: string,
+  email: string,
+  testId: string,
+  { correct, total }: PassedTest
+) {
+  const now = Date.now()
+  await documentFor(courseId, email).set(
+    {
+      courseId,
+      email: email.toLowerCase(),
+      tests: { [testId]: { correct, total, passedAt: now } },
+      updatedAt: now,
+    },
+    { merge: true }
+  )
 }
 
 /** Ticks a video as watched, or takes the tick off. */
