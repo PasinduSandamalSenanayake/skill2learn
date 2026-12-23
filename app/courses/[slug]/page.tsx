@@ -8,7 +8,8 @@ import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon, { Star } from '@/app/components/icons'
 import InstructorPhoto from '@/app/components/instructor-photo'
-import { formatLength, formatPrice, lectureTotals, plural, publicSections } from '@/lib/courses'
+import Price from '@/app/components/price'
+import { currentPrice, formatLength, lectureTotals, plural, publicSections } from '@/lib/courses'
 import { courseData, JsonLd, pageMetadata, shortDescription } from '@/lib/seo'
 import { getPublishedCourse } from '@/lib/store'
 
@@ -42,9 +43,11 @@ export default async function CourseDetailsPage({ params }: Props) {
   // Only the public parts go to the browser: never which video a lecture plays.
   const sections = publicSections(course.sections)
   const firstPreview = sections.flatMap((section) => section.lectures).findIndex((lecture) => lecture.preview) + 1
+  const tests = sections.filter((section) => section.questions > 0).length
   const includes = [
     count > 0 && { icon: 'play' as const, label: plural(count, 'lecture') },
     seconds > 0 && { icon: 'clock' as const, label: `${formatLength(seconds)} in total` },
+    tests > 0 && { icon: 'test' as const, label: plural(tests, 'section test') },
     { icon: 'level' as const, label: course.level },
     { icon: 'globe' as const, label: course.language },
   ].filter((item) => item !== false)
@@ -123,7 +126,7 @@ export default async function CourseDetailsPage({ params }: Props) {
               </div>
 
               <div className="p-6">
-                <p className="text-3xl font-bold text-slate-900">{formatPrice(course.price)}</p>
+                <Price course={course} className="text-3xl font-bold text-slate-900" />
 
                 {course.comingSoon ? (
                   <>
@@ -139,7 +142,7 @@ export default async function CourseDetailsPage({ params }: Props) {
                     <EnrollButton
                       slug={course.slug}
                       title={course.title}
-                      price={course.price}
+                      price={currentPrice(course)}
                       className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600"
                     />
                     {firstPreview > 0 && (

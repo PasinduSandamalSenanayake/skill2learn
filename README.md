@@ -36,6 +36,8 @@ npm run admin:setup
 
 This saves the username and a hash of the password in `.env.local`, and logs out anyone who was signed in. On a hosting service, add the three `ADMIN_` values from that file to its environment variables.
 
+A course's price is in Sri Lankan rupees, and 0 makes it free. To discount it, type a percentage or the discounted price in the course form, and the other is worked out. The site then shows the discounted price, the normal price crossed out and the percentage off. Clear the discount to go back to the normal price.
+
 ## Database
 
 Categories, courses and uploaded images are saved in Firestore. To connect it:
@@ -95,6 +97,12 @@ In the admin panel, choose each lecture's video when you edit a course. Who can 
 The site signs every video link, and a link stops working after six hours.
 
 Logged-in students see a tick beside each lesson they have watched. A lesson is ticked by itself once 90% of its video has played, and students can click the tick to add or remove it. The ticks are saved in Firestore's `progress` collection, which lists each student's watched videos by their Bunny video ID, so the ticks stay right when lessons are reordered.
+
+### Section Tests
+
+Each section of a course can end with a multiple choice test. In the course form, choose **Add a test (MCQ) to this section**, write each question with its four answers, and select the circle beside the correct one.
+
+Students who can watch the whole course can take its tests. They pass with 60% of the answers right (`PASS_PERCENT` in [`lib/courses.ts`](lib/courses.ts)) and can try as often as they like. The site marks the answers on the server and only shows the right ones after passing. A passed test gets a tick in the lesson list, saved with the watched videos in `progress`. It stays passed when you change its questions later.
 
 ## Learn More
 

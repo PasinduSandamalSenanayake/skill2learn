@@ -8,6 +8,7 @@ import { LEVELS, type Category, type Course } from '@/lib/courses'
 import { shrinkImage } from '@/lib/shrink-image'
 import { saveCourse } from '../../actions'
 import { Field, inputClass, primaryButton, secondaryButton } from '../../ui'
+import PriceFields from './price-fields'
 import SectionsEditor from './sections-editor'
 
 function ImageField({
@@ -150,7 +151,7 @@ export default function CourseForm({
             className={inputClass}
           />
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-3">
           <Field id="categoryId" label="Category" error={errors.categoryId}>
             <select
               id="categoryId"
@@ -184,21 +185,8 @@ export default function CourseForm({
               className={inputClass}
             />
           </Field>
-          <Field id="price" label="Price (USD)" hint="Use 0 for a free course." error={errors.price}>
-            <input
-              id="price"
-              name="price"
-              type="number"
-              min={0}
-              max={100000}
-              step="0.01"
-              defaultValue={course?.price ?? 0}
-              aria-invalid={errors.price ? true : undefined}
-              aria-describedby="price-note"
-              className={inputClass}
-            />
-          </Field>
         </div>
+        <PriceFields course={course} errors={errors} />
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
           <input
             type="checkbox"

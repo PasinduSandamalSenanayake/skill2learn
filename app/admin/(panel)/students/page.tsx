@@ -1,5 +1,5 @@
 import { requireAdmin } from '@/lib/admin-auth'
-import { plural } from '@/lib/courses'
+import { currentPrice, plural } from '@/lib/courses'
 import { listEnrollments, type Enrollment } from '@/lib/enrollments'
 import { isConnected } from '@/lib/firestore'
 import { readStore } from '@/lib/store'
@@ -42,7 +42,7 @@ export default async function AdminStudentsPage() {
           course straight away, once they’ve confirmed that email. Free courses don’t need this.
         </p>
         <AccessForm
-          courses={courses.map(({ id, title, price }) => ({ id, title, price }))}
+          courses={courses.map((course) => ({ id: course.id, title: course.title, price: currentPrice(course) }))}
         />
       </section>
 

@@ -94,6 +94,7 @@ export function EnrollButton({
 }: {
   slug: string
   title: string
+  /** What students pay now, after any discount. */
   price: number
   className: string
 }) {

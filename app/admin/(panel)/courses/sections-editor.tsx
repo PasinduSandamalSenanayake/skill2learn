@@ -4,67 +4,22 @@ import { useRef, useState } from 'react'
 import type { Video } from '@/lib/bunny'
 import { formatDuration, type Section } from '@/lib/courses'
 import { inputClass, secondaryButton } from '../../ui'
+import QuestionsEditor, { type QuestionRow } from './questions-editor'
+import { moveUp, replaceAt, RowButtons } from './rows'
 
 type LectureRow = { key: string; title: string; duration: string; videoId: string; preview: boolean }
-type SectionRow = { key: string; title: string; lectures: LectureRow[] }
-
-const smallButton =
-  'cursor-pointer rounded px-2 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-200 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent'
-
-function replaceAt<T>(list: T[], index: number, item: T) {
-  return list.map((current, position) => (position === index ? item : current))
-}
-
-function moveUp<T>(list: T[], index: number) {
-  const next = [...list]
-  ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
-  return next
+type SectionRow = {
+  key: string
+  title: string
+  lectures: LectureRow[]
+  /** The section test's ID, or '' for a new one. */
+  testId: string
+  questions: QuestionRow[]
 }
 
 /** Bunny names an uploaded video after its file, so "Intro.mp4" becomes "Intro". */
 function lectureTitle(video: Video) {
   return video.title.replace(/\.(mp4|mov|m4v|mkv|webm|avi|wmv)$/i, '').trim()
-}
-
-function RowButtons({
-  name,
-  index,
-  count,
-  onMove,
-  onRemove,
-}: {
-  name: string
-  index: number
-  count: number
-  /** Swaps the row at this position with the one above it. */
-  onMove: (position: number) => void
-  onRemove: () => void
-}) {
-  return (
-    <div className="flex shrink-0">
-      <button
-        type="button"
-        aria-label={`Move ${name} up`}
-        disabled={index === 0}
-        onClick={() => onMove(index)}
-        className={smallButton}
-      >
-        ↑
-      </button>
-      <button
-        type="button"
-        aria-label={`Move ${name} down`}
-        disabled={index === count - 1}
-        onClick={() => onMove(index + 1)}
-        className={smallButton}
-      >
-        ↓
-      </button>
-      <button type="button" aria-label={`Remove ${name}`} onClick={onRemove} className={smallButton}>
-        ✕
-      </button>
-    </div>
-  )
 }
 
 /** A list of the library's videos, or a box for a video ID when the list can't be loaded. */
@@ -146,12 +101,16 @@ export default function SectionsEditor({
         videoId: lecture.videoId ?? '',
         preview: Boolean(lecture.preview),
       })),
+      testId: section.test?.id ?? '',
+      questions: (section.test?.questions ?? []).map((question, position) => ({ ...question, key: `${position}` })),
     }))
   )
 
-  const value = sections.map(({ title, lectures }) => ({
+  const value = sections.map(({ title, lectures, testId, questions }) => ({
     title,
     lectures: lectures.map(({ title, duration, videoId, preview }) => ({ title, duration, videoId, preview })),
+    testId,
+    questions: questions.map(({ question, answers, correct }) => ({ question, answers, correct })),
   }))
   const used = new Set(sections.flatMap((section) => section.lectures.map((lecture) => lecture.videoId)))
   const collections = [...new Set((videos ?? []).map((video) => video.collection).filter(Boolean))]
@@ -296,6 +255,14 @@ export default function SectionsEditor({
                   )}
                 </div>
               </div>
+
+              <QuestionsEditor
+                sectionName={sectionName}
+                questions={section.questions}
+                // Without questions the test is gone, and a later one is a new test.
+                onChange={(questions) => change({ questions, ...(questions.length === 0 && { testId: '' }) })}
+                newKey={newKey}
+              />
             </div>
           )
         })}
@@ -308,7 +275,12 @@ export default function SectionsEditor({
       )}
       <button
         type="button"
-        onClick={() => setSections([...sections, { key: newKey(), title: '', lectures: [emptyLecture()] }])}
+        onClick={() =>
+          setSections([
+            ...sections,
+            { key: newKey(), title: '', lectures: [emptyLecture()], testId: '', questions: [] },
+          ])
+        }
         className={`${secondaryButton} ${sections.length > 0 ? 'mt-4' : ''}`}
       >
         Add section

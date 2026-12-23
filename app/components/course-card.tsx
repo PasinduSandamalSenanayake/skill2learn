@@ -1,7 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { type Course, formatLength, formatPrice, lectureTotals, plural } from '@/lib/courses'
+import { type Course, formatLength, lectureTotals, plural } from '@/lib/courses'
 import { Star } from './icons'
+import Price from './price'
 
 const chip = 'rounded border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600'
 
@@ -66,7 +67,9 @@ export default function CourseCard({
         {detailed && seconds > 0 && <span className={chip}>{formatLength(seconds)}</span>}
       </div>
 
-      <p className="mt-3 text-lg font-bold text-emerald-600">{formatPrice(course.price)}</p>
+      <div className="mt-3">
+        <Price course={course} />
+      </div>
     </article>
   )
 }

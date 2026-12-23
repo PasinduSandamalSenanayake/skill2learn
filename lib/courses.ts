@@ -10,11 +10,20 @@ export type Lecture = {
   /** Anyone can watch it, even without an account. */
   preview?: boolean
 }
-export type Section = { title: string; lectures: Lecture[] }
+/** A multiple choice question. `correct` is the right answer's position, from 0. */
+export type Question = { question: string; answers: string[]; correct: number }
+/** The ID keeps students' results with the test when sections are moved or renamed. */
+export type SectionTest = { id: string; questions: Question[] }
+export type Section = { title: string; lectures: Lecture[]; test?: SectionTest }
 
 /** What public pages may know about a lecture: never which video it plays. */
 export type PublicLecture = { title: string; duration: string; preview: boolean; hasVideo: boolean }
-export type PublicSection = { title: string; lectures: PublicLecture[] }
+export type PublicSection = {
+  title: string
+  lectures: PublicLecture[]
+  /** How many questions the section's test has. 0 when there is no test. */
+  questions: number
+}
 export type Category = { id: string; name: string }
 
 export type Course = {
@@ -29,8 +38,10 @@ export type Course = {
   categoryId: string
   level: string
   language: string
-  /** US dollars. 0 means free. */
+  /** The normal price in Sri Lankan rupees. 0 means free. */
   price: number
+  /** What students pay while there is a discount. null, or missing in older courses: no discount. */
+  salePrice?: number | null
   instructor: string
   /** Image paths, or '' when none has been uploaded. */
   avatar: string
@@ -56,9 +67,21 @@ export const DURATION_PATTERN = /^\d{1,3}:[0-5]\d$/
 /** The shape of a Bunny Stream video ID. */
 export const VIDEO_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** Every question has this many answers. */
+export const ANSWER_COUNT = 4
+
+/** How much of a section's test must be right to pass it. */
+export const PASS_PERCENT = 60
+
+/** How many right answers pass a test with this many questions. */
+export function neededToPass(questions: number) {
+  return Math.ceil((questions * PASS_PERCENT) / 100)
+}
+
 export function publicSections(sections: Section[]): PublicSection[] {
-  return sections.map(({ title, lectures }) => ({
+  return sections.map(({ title, lectures, test }) => ({
     title,
+    questions: test?.questions.length ?? 0,
     lectures: lectures.map((lecture) => ({
       title: lecture.title,
       duration: lecture.duration,
@@ -80,8 +103,43 @@ export function formatDuration(seconds: number) {
   return `${minutes}:${String(whole % 60).padStart(2, '0')}`
 }
 
+/** The highest price a course can have, in rupees. */
+export const MAX_PRICE = 1_000_000
+
+/** The parts of a course that say what it costs. */
+export type Priced = Pick<Course, 'price' | 'salePrice'>
+
+/** For example "Rs. 4,990", from whole rupees. */
 export function formatPrice(price: number) {
-  return price === 0 ? 'Free' : `$${price.toFixed(2)}`
+  // The space doesn't break, so a line never ends with "Rs."
+  return price === 0 ? 'Free' : `Rs.\u00a0${Math.round(price).toLocaleString('en-US')}`
+}
+
+/** What a student pays now. */
+export function currentPrice({ price, salePrice }: Priced) {
+  return salePrice ?? price
+}
+
+/** How much is off, as a whole percentage. 0 when there is no discount. */
+export function discountPercent({ price, salePrice }: Priced) {
+  return salePrice == null ? 0 : Math.round((1 - salePrice / price) * 100)
+}
+
+/** The price after taking off a percentage, in whole rupees. */
+export function priceAfter(price: number, percent: number) {
+  return Math.round((price * (100 - percent)) / 100)
+}
+
+/** Whether the discount is 1% to 99%. A course with everything off has the price 0 instead. */
+export function isDiscount(course: Priced) {
+  const percent = discountPercent(course)
+  return percent >= 1 && percent <= 99
+}
+
+/** The price in a sentence, for example "Rs. 3,493 (30% off Rs. 4,990)". */
+export function priceText(course: Priced) {
+  const now = formatPrice(currentPrice(course))
+  return course.salePrice == null ? now : `${now} (${discountPercent(course)}% off ${formatPrice(course.price)})`
 }
 
 /** How many lectures there are, and their length in seconds (0 when none has one). */

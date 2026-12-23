@@ -5,12 +5,16 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { endSession, requireAdmin, startSession } from '@/lib/admin-auth'
 import {
+  ANSWER_COUNT,
   DURATION_PATTERN,
+  isDiscount,
   LEVELS,
+  MAX_PRICE,
   VIDEO_ID_PATTERN,
   type Course,
   type FormState,
   type Lecture,
+  type Question,
   type Section,
 } from '@/lib/courses'
 import { enroll, removeCourseEnrollments, removeEnrollment } from '@/lib/enrollments'
@@ -64,6 +68,31 @@ export async function logOut() {
 
 // -------------------------------------------------------------- Courses
 
+function clean(value: unknown, maxLength: number) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+/** Reads one section's test. Questions that were left completely empty are skipped. */
+function parseQuestions(raw: unknown, section: string): { questions: Question[]; error?: string } {
+  const questions: Question[] = []
+  for (const [index, item] of (Array.isArray(raw) ? raw : []).slice(0, 100).entries()) {
+    const question = clean(item?.question, 1000)
+    const answers = Array.from({ length: ANSWER_COUNT }, (_, position) => clean(item?.answers?.[position], 500))
+    const correct: unknown = item?.correct
+    if (!question && !answers.some(Boolean)) continue
+
+    const name = `Question ${index + 1} in the test of "${section}"`
+    if (!question) return { questions, error: `${name} has no question text.` }
+    if (!answers.every(Boolean)) return { questions, error: `${name} needs all ${ANSWER_COUNT} answers.` }
+    if (new Set(answers).size < ANSWER_COUNT) return { questions, error: `${name} has the same answer twice.` }
+    if (typeof correct !== 'number' || !(correct in answers)) {
+      return { questions, error: `${name} has no correct answer yet. Select the circle beside it.` }
+    }
+    questions.push({ question, answers, correct })
+  }
+  return { questions }
+}
+
 function parseSections(json: string): { sections: Section[]; error?: string } {
   let raw: unknown
   try {
@@ -73,10 +102,8 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
   }
   if (!Array.isArray(raw)) return { sections: [], error: 'The course content could not be read.' }
 
-  const clean = (value: unknown, maxLength: number) =>
-    typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
-
   const sections: Section[] = []
+  const testIds = new Set<string>()
   for (const [index, item] of raw.slice(0, 100).entries()) {
     const title = clean(item?.title, 150)
     const lectures: Lecture[] = (Array.isArray(item?.lectures) ? item.lectures : [])
@@ -93,8 +120,10 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
       })
       .filter((lecture: Lecture) => lecture.title || lecture.duration || lecture.videoId)
 
-    if (!title && lectures.length === 0) continue
+    const { questions, error } = parseQuestions(item?.questions, title || `Section ${index + 1}`)
+    if (!title && lectures.length === 0 && questions.length === 0 && !error) continue
     if (!title) return { sections, error: `Section ${index + 1} needs a title.` }
+    if (error) return { sections, error }
     for (const lecture of lectures) {
       if (!lecture.title) {
         return { sections, error: `A lecture in "${title}" needs a title.` }
@@ -106,7 +135,11 @@ function parseSections(json: string): { sections: Section[]; error?: string } {
         return { sections, error: `The video of "${lecture.title}" isn’t a Bunny video ID.` }
       }
     }
-    sections.push({ title, lectures })
+    // A test keeps its ID while its questions change, so students who passed stay passed.
+    const saved = clean(item?.testId, 36)
+    const id = /^[0-9a-f-]{36}$/.test(saved) && !testIds.has(saved) ? saved : randomUUID()
+    testIds.add(id)
+    sections.push({ title, lectures, ...(questions.length > 0 && { test: { id, questions } }) })
   }
   return { sections }
 }
@@ -152,7 +185,10 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
   const courseId = text(formData, 'id', 50)
   const errors: Record<string, string> = {}
 
-  const price = Number(text(formData, 'price', 20) || '0')
+  const price = Math.round(Number(text(formData, 'price', 20) || '0'))
+  // Empty when there is no discount. The form works out the percentage from it.
+  const sale = text(formData, 'salePrice', 20)
+  const salePrice = sale ? Math.round(Number(sale)) : null
   const level = text(formData, 'level', 30)
   const { sections, error: sectionsError } = parseSections(text(formData, 'sections', 500_000))
   const details = {
@@ -162,7 +198,8 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
     level: LEVELS.find((option) => option === level) ?? LEVELS[0],
     comingSoon: formData.get('comingSoon') === 'on',
     language: text(formData, 'language', 50) || 'English',
-    price: Math.round(price * 100) / 100,
+    price,
+    salePrice,
     instructor: text(formData, 'instructor', 80),
     outcomes: text(formData, 'outcomes', 5000)
       .split('\n')
@@ -175,7 +212,11 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
   const avatar = await readUpload(formData, 'avatar')
 
   if (!details.title) errors.title = 'Enter a title.'
-  if (!(price >= 0 && price <= 100_000)) errors.price = 'Enter a price from 0 to 100000.'
+  if (!(price >= 0 && price <= MAX_PRICE)) {
+    errors.price = `Enter a price from 0 to ${MAX_PRICE.toLocaleString('en-US')} rupees.`
+  } else if (salePrice !== null && !isDiscount({ price, salePrice })) {
+    errors.salePrice = 'Enter a price from 1% to 99% below the normal price, or leave it empty.'
+  }
   if (sectionsError) errors.sections = sectionsError
   if (image?.error) errors.image = image.error
   if (avatar?.error) errors.avatar = avatar.error

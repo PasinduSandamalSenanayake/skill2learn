@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin-auth'
-import { formatPrice } from '@/lib/courses'
+import { priceText } from '@/lib/courses'
 import { readStore } from '@/lib/store'
 import { deleteCourse } from '../actions'
 import { primaryButton } from '../ui'
@@ -61,7 +61,7 @@ export default async function AdminCoursesPage({
                     {course.title}
                   </Link>
                   <p className="mt-1 text-sm text-slate-600">
-                    {[category, course.instructor, formatPrice(course.price)]
+                    {[category, course.instructor, priceText(course)]
                       .filter(Boolean)
                       .join(' • ')}
                   </p>

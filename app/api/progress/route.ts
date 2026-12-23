@@ -2,7 +2,7 @@ import { lessonProgress, markLesson, studentFrom } from '@/lib/access'
 
 /**
  * Which lessons the logged-in student may tick, and which they have ticked as watched, by
- * lesson number. Send `lesson` and `watched` (true or false) to tick a lesson or take its
+ * lesson number, and the numbers of the sections whose test they have passed. Send `lesson` and `watched` (true or false) to tick a lesson or take its
  * tick off first. The classroom page asks this.
  */
 export async function POST(request: Request) {
@@ -18,6 +18,6 @@ export async function POST(request: Request) {
   } catch (error) {
     // For example the database can't be reached.
     console.error(error)
-    return Response.json({ open: null, watched: null }, { status: 503, headers })
+    return Response.json({ open: null, watched: null, passed: null }, { status: 503, headers })
   }
 }
