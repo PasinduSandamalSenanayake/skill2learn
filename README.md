@@ -36,6 +36,8 @@ npm run admin:setup
 
 This saves the username and a hash of the password in `.env.local`, and logs out anyone who was signed in. On a hosting service, add the three `ADMIN_` values from that file to its environment variables.
 
+A course's price is in Sri Lankan rupees, and 0 makes it free. To discount it, type a percentage or the discounted price in the course form, and the other is worked out. The site then shows the discounted price, the normal price crossed out and the percentage off. Clear the discount to go back to the normal price.
+
 ## Database
 
 Categories, courses and uploaded images are saved in Firestore. To connect it:

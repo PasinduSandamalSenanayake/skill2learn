@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Icon from '@/app/components/icons'
-import { formatPrice, lectureSummary, type PublicSection } from '@/lib/courses'
+import { currentPrice, formatPrice, lectureSummary, priceText, type Priced, type PublicSection } from '@/lib/courses'
 import { buyMessage, whatsappLink } from '@/lib/site'
 import { askServer, showAuth, useStudent } from '@/lib/student'
 
@@ -20,10 +20,10 @@ const lightButton =
 const stepButton =
   'cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white'
 
-type Course = { slug: string; title: string; price: number; sections: PublicSection[] }
+type Course = Priced & { slug: string; title: string; sections: PublicSection[] }
 
 /** The video player and the list of lessons. Lesson numbers count every lecture from 1. */
-export default function Classroom({ slug, title, price, sections }: Course) {
+export default function Classroom({ slug, title, price, salePrice, sections }: Course) {
   const lectures = sections.flatMap((section) => section.lectures)
   const asked = Number(useSearchParams().get('lesson'))
   const lesson =
@@ -168,7 +168,7 @@ export default function Classroom({ slug, title, price, sections }: Course) {
               <div role="status" className="max-w-md">
                 <Notice
                   answer={shown}
-                  course={{ slug, title, price, sections }}
+                  course={{ slug, title, price, salePrice, sections }}
                   lesson={lesson}
                   email={student?.email}
                   onRetry={() => setTries(tries + 1)}
@@ -423,12 +423,12 @@ function Notice({
         </>
       )
     case 'buy': {
-      const link = email && whatsappLink(buyMessage(course.title, formatPrice(course.price), email))
+      const link = email && whatsappLink(buyMessage(course.title, formatPrice(currentPrice(course)), email))
       return (
         <>
           <h2 className={heading}>This lesson is part of the full course</h2>
           <p className={text}>
-            Get every lesson for {formatPrice(course.price)}. Message us on WhatsApp to pay by bank
+            Get every lesson for {priceText(course)}. Message us on WhatsApp to pay by bank
             transfer, and we’ll open the course for <span className="font-bold text-white">{email}</span>.
           </p>
           <div className={buttons}>

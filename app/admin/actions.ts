@@ -6,7 +6,9 @@ import { redirect } from 'next/navigation'
 import { endSession, requireAdmin, startSession } from '@/lib/admin-auth'
 import {
   DURATION_PATTERN,
+  isDiscount,
   LEVELS,
+  MAX_PRICE,
   VIDEO_ID_PATTERN,
   type Course,
   type FormState,
@@ -152,7 +154,10 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
   const courseId = text(formData, 'id', 50)
   const errors: Record<string, string> = {}
 
-  const price = Number(text(formData, 'price', 20) || '0')
+  const price = Math.round(Number(text(formData, 'price', 20) || '0'))
+  // Empty when there is no discount. The form works out the percentage from it.
+  const sale = text(formData, 'salePrice', 20)
+  const salePrice = sale ? Math.round(Number(sale)) : null
   const level = text(formData, 'level', 30)
   const { sections, error: sectionsError } = parseSections(text(formData, 'sections', 500_000))
   const details = {
@@ -162,7 +167,8 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
     level: LEVELS.find((option) => option === level) ?? LEVELS[0],
     comingSoon: formData.get('comingSoon') === 'on',
     language: text(formData, 'language', 50) || 'English',
-    price: Math.round(price * 100) / 100,
+    price,
+    salePrice,
     instructor: text(formData, 'instructor', 80),
     outcomes: text(formData, 'outcomes', 5000)
       .split('\n')
@@ -175,7 +181,11 @@ async function storeCourse(formData: FormData, publishing: boolean): Promise<For
   const avatar = await readUpload(formData, 'avatar')
 
   if (!details.title) errors.title = 'Enter a title.'
-  if (!(price >= 0 && price <= 100_000)) errors.price = 'Enter a price from 0 to 100000.'
+  if (!(price >= 0 && price <= MAX_PRICE)) {
+    errors.price = `Enter a price from 0 to ${MAX_PRICE.toLocaleString('en-US')} rupees.`
+  } else if (salePrice !== null && !isDiscount({ price, salePrice })) {
+    errors.salePrice = 'Enter a price from 1% to 99% below the normal price, or leave it empty.'
+  }
   if (sectionsError) errors.sections = sectionsError
   if (image?.error) errors.image = image.error
   if (avatar?.error) errors.avatar = avatar.error

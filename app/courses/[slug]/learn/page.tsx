@@ -56,6 +56,7 @@ export default async function LearnPage({ params }: Props) {
             slug={course.slug}
             title={course.title}
             price={course.price}
+            salePrice={course.salePrice}
             sections={publicSections(course.sections)}
           />
         </Suspense>

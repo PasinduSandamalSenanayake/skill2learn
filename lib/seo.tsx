@@ -1,6 +1,6 @@
 // What search engines and link previews (WhatsApp, Facebook, LinkedIn) learn about each page.
 import type { Metadata } from 'next'
-import { type Course, lectureTotals } from './courses'
+import { type Course, currentPrice, lectureTotals } from './courses'
 import { SITE_URL } from './site'
 
 export const SITE_NAME = 'Learn4Skill Academy'
@@ -119,8 +119,8 @@ export function courseData(course: Course & { category: string }) {
       offers: {
         '@type': 'Offer',
         category: course.price === 0 ? 'Free' : 'Paid',
-        price: course.price,
-        priceCurrency: 'USD',
+        price: currentPrice(course),
+        priceCurrency: 'LKR',
         availability: `https://schema.org/${course.comingSoon ? 'PreOrder' : 'InStock'}`,
         url,
       },

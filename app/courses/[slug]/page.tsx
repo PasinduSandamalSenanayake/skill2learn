@@ -8,7 +8,8 @@ import Footer from '@/app/components/footer'
 import Header from '@/app/components/header'
 import Icon, { Star } from '@/app/components/icons'
 import InstructorPhoto from '@/app/components/instructor-photo'
-import { formatLength, formatPrice, lectureTotals, plural, publicSections } from '@/lib/courses'
+import Price from '@/app/components/price'
+import { currentPrice, formatLength, lectureTotals, plural, publicSections } from '@/lib/courses'
 import { courseData, JsonLd, pageMetadata, shortDescription } from '@/lib/seo'
 import { getPublishedCourse } from '@/lib/store'
 
@@ -123,7 +124,7 @@ export default async function CourseDetailsPage({ params }: Props) {
               </div>
 
               <div className="p-6">
-                <p className="text-3xl font-bold text-slate-900">{formatPrice(course.price)}</p>
+                <Price course={course} className="text-3xl font-bold text-slate-900" />
 
                 {course.comingSoon ? (
                   <>
@@ -139,7 +140,7 @@ export default async function CourseDetailsPage({ params }: Props) {
                     <EnrollButton
                       slug={course.slug}
                       title={course.title}
-                      price={course.price}
+                      price={currentPrice(course)}
                       className="mt-5 block w-full rounded-lg bg-emerald-500 py-3.5 text-center font-bold text-white transition-colors hover:bg-emerald-600"
                     />
                     {firstPreview > 0 && (
