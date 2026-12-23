@@ -5,8 +5,6 @@ import { JsonLd, pageMetadata, SITE_DESCRIPTION, siteData } from '@/lib/seo'
 
 import Header from './components/header'
 
-import CategorySection from './components/categories'
-
 import CourseSection from './components/course'
 
 import LearnMeSection from './components/learnme'
@@ -68,17 +66,14 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 3. CATEGORIES */}
-        <CategorySection />
-
-        {/* 4. COURSE SECTION */}
+        {/* 3. COURSE SECTION */}
         <CourseSection />
 
-        {/* 5. LEARN ME SECTION */}
+        {/* 4. LEARN ME SECTION */}
         <LearnMeSection />
       </main>
 
-      {/* 6. FOOTER */}
+      {/* 5. FOOTER */}
       <Footer />
     </div>
   )
