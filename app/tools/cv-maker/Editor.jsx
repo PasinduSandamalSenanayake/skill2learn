@@ -122,9 +122,9 @@ export default function Editor({ children }) {
         <EntryList list="certificates" title="Certificate" addLabel="Add another certificate">
           {(path) => (
             <>
-              <Field wide label="Certificate or course" path={`${path}.name`} />
-              <Field label="Issued by" optional path={`${path}.issuer`} />
-              <Field label="Year" optional path={`${path}.year`} />
+              <Field wide label="Course or certificate name" path={`${path}.name`} placeholder="What is Data Science?" />
+              <Field label="Issued by" optional path={`${path}.issuer`} placeholder="IBM" />
+              <Field label="Link" optional path={`${path}.link`} type="url" placeholder="coursera.org/verify/your-code" />
             </>
           )}
         </EntryList>
@@ -236,7 +236,7 @@ export default function Editor({ children }) {
       <div className="slot">
         <Part number={1} title="Personal details" state={states.personal} startOpen>
           <div className="cells">
-            <Field label="Full name" path="personal.name" autoComplete="name" placeholder="Nimali Perera" />
+            <Field wide rows={2} className="two-lines" label="Full name. Press Enter to put part of it on a second line" path="personal.name" autoComplete="name" placeholder="Nimali Perera" />
             <Field label="Qualifications after name" optional path="personal.suffix" autoComplete="honorific-suffix" placeholder="MBA, ACMA" />
             <Field label="Professional title" optional path="personal.title" autoComplete="organization-title" placeholder="Finance Manager" />
             <Field label="Phone" path="personal.phone" type="tel" autoComplete="tel" placeholder="+94 77 000 0000" />

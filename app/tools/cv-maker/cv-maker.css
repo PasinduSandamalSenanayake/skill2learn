@@ -176,6 +176,7 @@
   @supports (field-sizing: content) {
     .cell > textarea { field-sizing: content; min-height: 118px; max-height: 420px; }
   }
+  .cell > textarea.two-lines { min-height: 70px; }
 
   .hint { font-size: 0.875rem; line-height: 1.45; color: var(--ink-soft); }
   .part-hint { padding: 0 20px 14px; }
